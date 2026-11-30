@@ -419,9 +419,10 @@ def run_agent_workflow(
               * delta: {delta}
               * max_retries: {n_calculated}
           - ReleaseItem(item_id: str): Release held inventory back to stock if payment fails or order cancels.
-          - ApplyPromo(code: str, cart_id: str): Apply a single-use discount code.
-          - ReleasePromo(code: str, cart_id: str): Release promo code back to user on checkout failure.
-          - RedeemPromo(code: str, cart_id: str): Finalize promo code redemption on checkout completion.
+          - ApplyPromo(code: str, cart_id: str): Apply a single-use discount code (ONLY include if the user explicitly asks to apply a promo code!).
+          - ReleasePromo(code: str, cart_id: str): Release promo code back to user on checkout failure (MUST follow ApplyPromo if payment fails).
+          - RedeemPromo(code: str, cart_id: str): Finalize promo code redemption on checkout completion (MUST follow ApplyPromo if payment succeeds).
+          - NEVER invent or include ApplyPromo if the user request does not ask for a promo code!
 
         Goal: Compile a verified plan to fulfill the user request using the available actions:
         {user_request}
@@ -490,7 +491,7 @@ def main() -> int:
             scenario = "checkout" if args.benchmark != "pac" else "shopping"
             prompt = BENCHMARK_PROMPTS[args.benchmark]
             if args.benchmark == "pac" and args.flaky_prob == 1.0:
-                args.flaky_prob = 0.01
+                args.flaky_prob = 0.1
         else:
             scenario = args.scenario
             prompt = args.prompt
