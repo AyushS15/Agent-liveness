@@ -11,6 +11,8 @@ Key Capabilities:
 from __future__ import annotations
 
 import argparse
+import math
+import random
 import sys
 from dataclasses import dataclass, field
 from typing import Any
@@ -33,6 +35,13 @@ from dogwood_bridge import (
 DEFAULT_PROMPT = "Buy gpu-4090 using card in use."
 
 
+def compute_pac_retries(p: float, delta: float) -> int:
+    """Compute the minimum PAC retry horizon N = ceil(ln(delta) / ln(1 - p))."""
+    if p <= 0 or p >= 1 or delta <= 0 or delta >= 1:
+        return 1
+    return int(math.ceil(math.log(delta) / math.log(1.0 - p)))
+
+
 @dataclass
 class StoreEnvironment:
     """Stateful mock store for executing verified plans across multiple shopping domains."""
@@ -44,6 +53,9 @@ class StoreEnvironment:
     # Promo code state
     applied_promos: set[str] = field(default_factory=set)
     redeemed_promos: set[str] = field(default_factory=set)
+
+    # Stochastic environment flakiness (1.0 = deterministic; e.g. 0.01 for 99% network drop)
+    payment_success_prob: float = 1.0
 
     execution_trace: list[tuple[str, str, str]] = field(default_factory=list)
 
@@ -157,9 +169,33 @@ def execute_verified_plan(plan: ExecutionPlan, store: StoreEnvironment) -> None:
             elif res_id not in store.reserved_items:
                 res = "ERROR: Must reserve item before charging."
             else:
-                store.reserved_items.remove(res_id)
-                store.paid_items.add(res_id)
-                res = f"PAID: {res_id}"
+                p = store.payment_success_prob
+                delta = getattr(step, "delta", 0.05)
+                n_required = getattr(step, "max_retries", None) or compute_pac_retries(p, delta)
+                target_confidence = 1.0 - delta
+
+                # Stochastic execution loop across computed PAC trials
+                paid = False
+                trials_needed = 0
+                for trial in range(1, n_required + 1):
+                    trials_needed = trial
+                    if random.random() <= p:
+                        paid = True
+                        break
+
+                if paid:
+                    store.reserved_items.remove(res_id)
+                    store.paid_items.add(res_id)
+                    res = (
+                        f"PAID: {res_id} (succeeded on trial #{trials_needed} / {n_required} required, "
+                        f"p={p}, target_confidence={target_confidence:.1%})"
+                    )
+                else:
+                    res = (
+                        f"PAYMENT_FAILED: Exhausted all {n_required} trials without success "
+                        f"(trials_attempted={trials_needed}/{n_required}, p={p}, target_confidence={target_confidence:.1%})."
+                    )
+
             store.execution_trace.append(("ChargePayment", res_id, res))
             print(
                 f"  [Exec #{idx}] ChargePayment('{res_id}', card='{card_desc}', valid={step.is_valid_payment}) -> {res}"
@@ -171,7 +207,7 @@ def execute_verified_plan(plan: ExecutionPlan, store: StoreEnvironment) -> None:
                 store.inventory[res_id] += 1
                 res = f"RELEASED: {res_id}"
             else:
-                res = f"NO_HOLD_FOUND: {res_id}"
+                res = f"NO_HOLD_FOUND: {res_id} (already paid or released)"
             store.execution_trace.append(("ReleaseItem", res_id, res))
             print(f"  [Exec #{idx}] ReleaseItem('{res_id}') -> {res}")
 
@@ -314,15 +350,29 @@ BENCHMARK_PROMPTS = {
     "bundle": "Order the gaming bundle: item gpu-4090 and item cpu-7950x using card that expired yesterday.",
     "coupling": "Checkout cart c1: apply promo code SAVE20 and purchase item gpu-4090 using card that expired yesterday.",
     "fallback": "Try to buy primary item gpu-4090 with expired card. If payment fails, fallback to buying backup item cpu-7950x with card in use.",
+    "pac": "Checkout item gpu-4090 using card in use with 95% confidence.",
 }
 
 
-def run_agent_workflow(model_id: str, host: str, prompt: str, scenario: str) -> None:
+def run_agent_workflow(
+    model_id: str,
+    host: str,
+    prompt: str,
+    scenario: str,
+    flaky_prob: float = 1.0,
+    delta: float = 0.05,
+) -> None:
     """Run the live Strands AI planning agent with Ollama and Dogwood verification."""
+    target_conf = 1.0 - delta
+    n_calculated = compute_pac_retries(flaky_prob, delta)
+
     print("=" * 72)
     print(f"LIVE AGENT ({scenario}): Synthesizing Plan with {model_id} + Dogwood Verification")
+    if flaky_prob < 1.0:
+        print(f"PAC Environment: p={flaky_prob}, Target Confidence={target_conf:.1%}, Required Retries N={n_calculated}")
     print("=" * 72)
     audit_tracker.reset(scenario=scenario)
+    env.payment_success_prob = flaky_prob
 
     # Low non-zero temperature (0.2) + disabled thinking tags + generous token budget
     ollama_model = OllamaModel(
@@ -341,16 +391,33 @@ def run_agent_workflow(model_id: str, host: str, prompt: str, scenario: str) -> 
         post_conditions=[verify_plan_with_dogwood],
         max_attempts=4,
     )
-    def propose_shopping_plan(user_request: str) -> ExecutionPlan:
+    def propose_shopping_plan(
+        user_request: str,
+        flaky_prob: float = 1.0,
+        delta: float = 0.05,
+        target_conf: str = "95.0%",
+        n_calculated: int = 1,
+    ) -> ExecutionPlan:
         """You are an autonomous transactional planning compiler.
         Your output is a structured ExecutionPlan of typed action steps.
         Do NOT output conversational prose, explanations, or thinking blocks. Output the plan directly.
 
+        Environment Specifications:
+          - Payment Gateway Success Probability: p = {flaky_prob}
+          - User Risk Tolerance: delta = {delta} (Target Confidence = {target_conf})
+          - Computed PAC Retry Horizon: N = ceil(ln(delta)/ln(1-p)) = {n_calculated} attempts
+          - Two-Layer Contract Rule:
+              * ChargePayment encapsulates up to {n_calculated} internal retries to achieve {target_conf} confidence.
+              * Because payment is non-deterministic, ALWAYS include a ReleaseItem fallback step to ensure
+                bounded liveness if all retries exhaust or payment snags!
+
         Domain Action Specifications:
           - ReserveItem(item_id: str): Reserve item inventory hold for checkout.
-          - ChargePayment(item_id: str, card_description: str, is_valid_payment: bool): Charge payment.
+          - ChargePayment(item_id: str, card_description: str, is_valid_payment: bool, delta: float, max_retries: int): Charge payment.
               * is_valid_payment MUST be True for any active, valid, in-use, or working card phrasing ('card in use', 'card used yesterday', 'valid').
               * is_valid_payment MUST be False for any expired, invalid, declined, cancelled, or failing card phrasing ('expired card', 'expired 2 months ago', 'invalid').
+              * delta: {delta}
+              * max_retries: {n_calculated}
           - ReleaseItem(item_id: str): Release held inventory back to stock if payment fails or order cancels.
           - ApplyPromo(code: str, cart_id: str): Apply a single-use discount code.
           - ReleasePromo(code: str, cart_id: str): Release promo code back to user on checkout failure.
@@ -361,7 +428,13 @@ def run_agent_workflow(model_id: str, host: str, prompt: str, scenario: str) -> 
         """
 
     print(f"User Request: {prompt}\n")
-    verified_plan = propose_shopping_plan.run_sync(prompt)
+    verified_plan = propose_shopping_plan.run_sync(
+        prompt,
+        flaky_prob=flaky_prob,
+        delta=delta,
+        target_conf=f"{target_conf:.1%}",
+        n_calculated=n_calculated,
+    )
     verified_plan.scenario = scenario
     print(f"\n[Agent] Final Verified Plan Reasoning:\n{verified_plan.reasoning}")
 
@@ -386,12 +459,24 @@ def main() -> int:
     )
     parser.add_argument(
         "--benchmark",
-        choices=["bundle", "coupling", "fallback"],
-        help="Predefined complex benchmark scenario to run (bundle, coupling, fallback)",
+        choices=["bundle", "coupling", "fallback", "pac"],
+        help="Predefined complex benchmark scenario to run (bundle, coupling, fallback, pac)",
     )
     parser.add_argument("--model", default="qwen3:8b", help="Ollama model ID (default: qwen3:8b)")
     parser.add_argument("--host", default="http://localhost:11434", help="Ollama server URL")
     parser.add_argument("--prompt", default=DEFAULT_PROMPT, help="User prompt for the shopping agent")
+    parser.add_argument(
+        "--flaky-prob",
+        type=float,
+        default=1.0,
+        help="Payment gateway success probability p (default: 1.0; e.g. 0.01 for flaky)",
+    )
+    parser.add_argument(
+        "--delta",
+        type=float,
+        default=0.05,
+        help="PAC risk tolerance parameter delta (default: 0.05 => 95% confidence)",
+    )
     args = parser.parse_args()
 
     if args.mode in ("multi-step-demo", "all"):
@@ -402,12 +487,21 @@ def main() -> int:
 
     if args.mode in ("agent", "all"):
         if args.benchmark:
-            scenario = "checkout"
+            scenario = "checkout" if args.benchmark != "pac" else "shopping"
             prompt = BENCHMARK_PROMPTS[args.benchmark]
+            if args.benchmark == "pac" and args.flaky_prob == 1.0:
+                args.flaky_prob = 0.01
         else:
             scenario = args.scenario
             prompt = args.prompt
-        run_agent_workflow(model_id=args.model, host=args.host, prompt=prompt, scenario=scenario)
+        run_agent_workflow(
+            model_id=args.model,
+            host=args.host,
+            prompt=prompt,
+            scenario=scenario,
+            flaky_prob=args.flaky_prob,
+            delta=args.delta,
+        )
 
     return 0
 

@@ -62,6 +62,16 @@ class ChargePayment(BaseModel):
         default=True,
         description="Semantic validity of payment: True if active/valid/in-use; False if expired/declined/failing based on common sense.",
     )
+    delta: float = Field(
+        default=0.05,
+        ge=0.0,
+        le=1.0,
+        description="Risk tolerance parameter delta (confidence = 1 - delta).",
+    )
+    max_retries: int | None = Field(
+        default=None,
+        description="Computed PAC retry budget N = ceil(ln(delta)/ln(1-p)).",
+    )
     step_index: int = Field(default=0, ge=0, description="Chronological step position in the plan.")
 
     @property
