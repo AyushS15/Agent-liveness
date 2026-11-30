@@ -140,5 +140,29 @@ Run the live agent against predefined complex scenarios:
 
 ---
 
-## 7. License
+## 7. Environmental Non-Determinism: PAC Liveness ($p = 0.01$)
+
+In open-world environments, payment gateways experience network timeouts and transient crashes. If an agent executes an open-loop static plan without contingency handling, execution halts mid-plan, permanently leaking warehouse holds.
+
+We evaluate **PAC Liveness** under severe flakiness ($p = 0.01$, 99% network drop rate) using a clean **Two-Layer Architecture**:
+1. **Layer 1 (Logical Plan)**: Compact 3-step logical plan (`ReserveItem` $\to$ `ChargePayment` $\to$ `ReleaseItem`) verified by Dogwood under the **unchanged $\le 10$ step window**.
+2. **Layer 2 (Runtime PAC Tool Wrapper)**: The tool encapsulates $N = \lceil \frac{\ln \delta}{\ln(1-p)} \rceil = 230$ retries to achieve $90\%$ confidence. If all retries fail, the runtime executor automatically executes the pre-verified `ReleaseItem` step.
+
+Run the Monte Carlo evaluation (100 trials):
+```bash
+python flaky_env_pac_demo.py --trials 100 --prob 0.01
+```
+
+### Empirical Results (100 Trials, $p = 0.01$):
+
+| Agent Architecture | Logical Steps | Dogwood Window | Hold Leak Rate | Purchase Success Rate |
+| :--- | :---: | :---: | :---: | :---: |
+| **Baseline Static Agent** (Open-loop) | 2 steps | $\le 10$ steps | **98.0% (LEAKED!)** | 2.0% |
+| **PAC Single Session** ($N = 5$) | 7 steps | $\le 10$ steps | **0.0% (SAFE)** | 5.0% |
+| **PAC Multi-Session** (46 sessions) | $\le 6$ steps/sess | $\le 10$ steps | **0.0% (SAFE)** | 87.0% |
+| **PAC Two-Layer (Cleanest)** | **3 steps** | **$\le 10$ steps** | **0.0% (SAFE)** | **89.0%** (Theory: 90.09%) |
+
+---
+
+## 8. License
 Academic research project developed for UCLA CS269.
