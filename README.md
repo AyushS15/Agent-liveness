@@ -76,7 +76,12 @@ $$\square \left(\text{ApplyPromo}(c) \longrightarrow \Diamond_{\le 10 \text{ ste
   ```bash
   ollama run qwen3:8b
   ```
-- Compiled `dogwood` binary (place at `../dogwood/target/debug/dogwood` or set `export DOGWOOD_BIN=/path/to/dogwood`).
+- Compiled `dogwood` binary from our fork with Bounded Future-Time MFOTL: [https://github.com/AyushS15/dogwood](https://github.com/AyushS15/dogwood):
+  ```bash
+  git clone https://github.com/AyushS15/dogwood.git ../dogwood
+  cd ../dogwood && cargo build
+  ```
+  *(The bridge automatically locates `../dogwood/target/debug/dogwood` or you can set `export DOGWOOD_BIN=/path/to/dogwood`)*.
 
 ### Installation
 ```bash
