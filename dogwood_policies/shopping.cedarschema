@@ -1,0 +1,48 @@
+namespace Store {
+  entity Agent;
+  entity Item;
+
+  type SystemContext = {
+    now: datetime
+  };
+
+  type ReserveInput = {
+    itemId: String
+  };
+
+  type ChargeInput = {
+    itemId: String,
+    cardToken: String
+  };
+
+  type ReleaseInput = {
+    itemId: String
+  };
+
+  action "ReserveItem" appliesTo {
+    principal: [Agent],
+    resource: [Item],
+    context: {
+      input: ReserveInput,
+      system: SystemContext
+    }
+  };
+
+  action "ChargePayment" appliesTo {
+    principal: [Agent],
+    resource: [Item],
+    context: {
+      input: ChargeInput,
+      system: SystemContext
+    }
+  };
+
+  action "ReleaseItem" appliesTo {
+    principal: [Agent],
+    resource: [Item],
+    context: {
+      input: ReleaseInput,
+      system: SystemContext
+    }
+  };
+}

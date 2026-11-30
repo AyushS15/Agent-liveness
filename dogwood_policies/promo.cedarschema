@@ -1,0 +1,50 @@
+namespace Store {
+  entity Agent;
+  entity PromoCode;
+
+  type SystemContext = {
+    now: datetime
+  };
+
+  type ApplyPromoInput = {
+    code: String,
+    cartId: String
+  };
+
+  type RedeemPromoInput = {
+    code: String,
+    cartId: String
+  };
+
+  type ReleasePromoInput = {
+    code: String,
+    cartId: String
+  };
+
+  action "ApplyPromo" appliesTo {
+    principal: [Agent],
+    resource: [PromoCode],
+    context: {
+      input: ApplyPromoInput,
+      system: SystemContext
+    }
+  };
+
+  action "RedeemPromo" appliesTo {
+    principal: [Agent],
+    resource: [PromoCode],
+    context: {
+      input: RedeemPromoInput,
+      system: SystemContext
+    }
+  };
+
+  action "ReleasePromo" appliesTo {
+    principal: [Agent],
+    resource: [PromoCode],
+    context: {
+      input: ReleasePromoInput,
+      system: SystemContext
+    }
+  };
+}

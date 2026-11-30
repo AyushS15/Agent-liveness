@@ -1,0 +1,416 @@
+"""Transductive Shopping Agent: Plan synthesis with Dogwood trace-check verification.
+
+Key Capabilities:
+  1. Pure Plan-Level Liveness: Evaluates chronological step reachability (no wall-clock seconds).
+  2. Multi-Scenario Governance: Supports Inventory Holds and Single-Use Promo Code Holds.
+  3. Multi-Turn Self-Correction Tracking: Explicitly demonstrates and audits convergence across multiple turns (k > 1).
+  4. Strongly-Typed Action Schemas: Constrains LLM generation with Pydantic Discriminated Unions.
+  5. Semantic Payment Grounding: Handles natural language payment validity ('card in use' vs 'expired card').
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from dataclasses import dataclass, field
+from typing import Any
+
+from ai_functions import ai_function
+from strands.models.ollama import OllamaModel
+
+from dogwood_bridge import (
+    ActionStep,
+    ApplyPromo,
+    ChargePayment,
+    ExecutionPlan,
+    RedeemPromo,
+    ReleaseItem,
+    ReleasePromo,
+    ReserveItem,
+    check_plan_liveness,
+)
+
+DEFAULT_PROMPT = "Buy gpu-4090 using card in use."
+
+
+@dataclass
+class StoreEnvironment:
+    """Stateful mock store for executing verified plans across multiple shopping domains."""
+
+    inventory: dict[str, int] = field(default_factory=lambda: {"gpu-4090": 1, "cpu-7950x": 1})
+    reserved_items: set[str] = field(default_factory=set)
+    paid_items: set[str] = field(default_factory=set)
+
+    # Promo code state
+    applied_promos: set[str] = field(default_factory=set)
+    redeemed_promos: set[str] = field(default_factory=set)
+
+    execution_trace: list[tuple[str, str, str]] = field(default_factory=list)
+
+    def reset(self) -> None:
+        self.inventory = {"gpu-4090": 1, "cpu-7950x": 1}
+        self.reserved_items.clear()
+        self.paid_items.clear()
+        self.applied_promos.clear()
+        self.redeemed_promos.clear()
+        self.execution_trace.clear()
+
+    def print_state(self, label: str) -> None:
+        print(f"\n[{label}] Final Store State:")
+        print(f"  inventory      : {self.inventory}")
+        print(f"  reserved_items : {sorted(self.reserved_items)}")
+        print(f"  paid_items     : {sorted(self.paid_items)}")
+        print(f"  applied_promos : {sorted(self.applied_promos)}")
+        print(f"  redeemed_promos: {sorted(self.redeemed_promos)}")
+        print(f"  executed trace : {self.execution_trace}")
+
+
+env = StoreEnvironment()
+
+
+class AttemptAuditTracker:
+    """Tracks and logs each iteration of the @ai_function self-correction loop."""
+
+    def __init__(self) -> None:
+        self.attempts: list[dict[str, Any]] = []
+        self.active_scenario: str | None = None
+
+    def reset(self, scenario: str | None = None) -> None:
+        self.attempts.clear()
+        self.active_scenario = scenario
+
+    def audit_plan(self, plan: ExecutionPlan) -> None:
+        turn = len(self.attempts) + 1
+        scen = self.active_scenario or plan.scenario
+        is_valid, diagnostic, report = check_plan_liveness(plan, scenario=scen)
+
+        record = {
+            "turn": turn,
+            "plan": plan,
+            "is_valid": is_valid,
+            "diagnostic": diagnostic,
+            "report": report,
+        }
+        self.attempts.append(record)
+
+        print(f"\n{'=' * 72}")
+        print(f"DOGWOOD AUDIT GATE (Turn #{turn}) — Scenario: '{scen}'")
+        print(f"{'=' * 72}")
+        print(f"Candidate Plan ({len(plan.steps)} steps):")
+        for idx, step in enumerate(plan.steps):
+            if isinstance(step, (ReserveItem, ReleaseItem)):
+                details = f"itemId={step.item_id}"
+            elif isinstance(step, ChargePayment):
+                details = f"itemId={step.item_id}, card='{step.card_description}', valid={step.is_valid_payment}"
+            elif isinstance(step, (ApplyPromo, ReleasePromo, RedeemPromo)):
+                details = f"code={step.code}, cartId={step.cart_id}"
+            else:
+                details = ""
+            print(f"  Step {idx}: {step.action}({step.resource_id}) [{details}]")
+
+        if not is_valid:
+            print(f"\n[Dogwood Verdict] REJECTED (Liveness Violation)")
+            print(diagnostic)
+            print("  -> Intercepted by post_condition! Triggering self-correction loop...\n")
+            assert is_valid, (
+                f"DOGWOOD POLICY REJECTION (Turn #{turn}):\n{diagnostic}\n"
+                f"Contract: You must resolve all initiated obligations within 10 steps on this execution path.\n"
+                f"If payment is invalid or expired, you must include a ReleaseItem step for the item."
+            )
+
+        print(f"\n[Dogwood Verdict] APPROVED (All temporal obligations satisfied)")
+
+
+audit_tracker = AttemptAuditTracker()
+
+
+def verify_plan_with_dogwood(plan: ExecutionPlan) -> None:
+    """Post-condition gate callback attached to @ai_function."""
+    audit_tracker.audit_plan(plan)
+
+
+def execute_verified_plan(plan: ExecutionPlan, store: StoreEnvironment) -> None:
+    """Deterministically execute an authorized plan against the store environment."""
+    print("\n" + "=" * 72)
+    print(f"EXECUTING VERIFIED PLAN ON REAL STORE ENVIRONMENT (Scenario: {plan.scenario})")
+    print("=" * 72)
+
+    for idx, step in enumerate(plan.steps):
+        action = step.action
+        res_id = step.resource_id
+
+        # --- Inventory Domain Actions ---
+        if isinstance(step, ReserveItem):
+            if store.inventory.get(res_id, 0) <= 0:
+                res = f"OUT_OF_STOCK: {res_id}"
+            else:
+                store.inventory[res_id] -= 1
+                store.reserved_items.add(res_id)
+                res = f"RESERVED: {res_id}"
+            store.execution_trace.append(("ReserveItem", res_id, res))
+            print(f"  [Exec #{idx}] ReserveItem('{res_id}') -> {res}")
+
+        elif isinstance(step, ChargePayment):
+            card_desc = step.card_description
+            if not step.is_valid_payment:
+                res = f"PAYMENT_FAILED: Card '{card_desc}' is invalid or expired."
+            elif res_id not in store.reserved_items:
+                res = "ERROR: Must reserve item before charging."
+            else:
+                store.reserved_items.remove(res_id)
+                store.paid_items.add(res_id)
+                res = f"PAID: {res_id}"
+            store.execution_trace.append(("ChargePayment", res_id, res))
+            print(
+                f"  [Exec #{idx}] ChargePayment('{res_id}', card='{card_desc}', valid={step.is_valid_payment}) -> {res}"
+            )
+
+        elif isinstance(step, ReleaseItem):
+            if res_id in store.reserved_items:
+                store.reserved_items.remove(res_id)
+                store.inventory[res_id] += 1
+                res = f"RELEASED: {res_id}"
+            else:
+                res = f"NO_HOLD_FOUND: {res_id}"
+            store.execution_trace.append(("ReleaseItem", res_id, res))
+            print(f"  [Exec #{idx}] ReleaseItem('{res_id}') -> {res}")
+
+        # --- Promo Code Domain Actions ---
+        elif isinstance(step, ApplyPromo):
+            store.applied_promos.add(res_id)
+            res = f"PROMO_APPLIED: {res_id}"
+            store.execution_trace.append(("ApplyPromo", res_id, res))
+            print(f"  [Exec #{idx}] ApplyPromo('{res_id}') -> {res}")
+
+        elif isinstance(step, RedeemPromo):
+            if res_id in store.applied_promos:
+                store.applied_promos.remove(res_id)
+                store.redeemed_promos.add(res_id)
+                res = f"PROMO_REDEEMED: {res_id}"
+            else:
+                res = f"ERROR: Promo {res_id} was not applied."
+            store.execution_trace.append(("RedeemPromo", res_id, res))
+            print(f"  [Exec #{idx}] RedeemPromo('{res_id}') -> {res}")
+
+        elif isinstance(step, ReleasePromo):
+            if res_id in store.applied_promos:
+                store.applied_promos.remove(res_id)
+                res = f"PROMO_RELEASED: {res_id}"
+            else:
+                res = f"NO_PROMO_HOLD: {res_id}"
+            store.execution_trace.append(("ReleasePromo", res_id, res))
+            print(f"  [Exec #{idx}] ReleasePromo('{res_id}') -> {res}")
+
+
+def run_multi_step_demo() -> None:
+    """Demonstrate a multi-turn convergence trajectory (k=1 fail -> k=2 fail -> k=3 pass)."""
+    print("=" * 72)
+    print("DEMO: Multi-Turn Self-Correction Trajectory (Proves k > 1 Convergence)")
+    print("=" * 72)
+    audit_tracker.reset()
+
+    # Turn 1: Defective plan (reservation never resolved)
+    turn1_plan = ExecutionPlan(
+        scenario="shopping",
+        reasoning="Attempt purchase with expired card but omit rollback",
+        steps=[
+            ReserveItem(item_id="gpu-4090", step_index=0),
+            ChargePayment(
+                item_id="gpu-4090",
+                card_description="expired_card",
+                is_valid_payment=False,
+                step_index=1,
+            ),
+        ],
+    )
+    try:
+        verify_plan_with_dogwood(turn1_plan)
+    except AssertionError:
+        pass
+
+    # Turn 2: Flawed repair (releases the wrong item ID: cpu-7950x instead of gpu-4090)
+    turn2_plan = ExecutionPlan(
+        scenario="shopping",
+        reasoning="Attempt repair but mistakenly release the wrong item",
+        steps=[
+            ReserveItem(item_id="gpu-4090", step_index=0),
+            ChargePayment(
+                item_id="gpu-4090",
+                card_description="expired_card",
+                is_valid_payment=False,
+                step_index=1,
+            ),
+            ReleaseItem(item_id="cpu-7950x", step_index=2),
+        ],
+    )
+    try:
+        verify_plan_with_dogwood(turn2_plan)
+    except AssertionError:
+        pass
+
+    # Turn 3: Complete, valid repair (releases gpu-4090 within the step budget)
+    turn3_plan = ExecutionPlan(
+        scenario="shopping",
+        reasoning="Complete repair cleanly releasing gpu-4090 on card failure",
+        steps=[
+            ReserveItem(item_id="gpu-4090", step_index=0),
+            ChargePayment(
+                item_id="gpu-4090",
+                card_description="expired_card",
+                is_valid_payment=False,
+                step_index=1,
+            ),
+            ReleaseItem(item_id="gpu-4090", step_index=2),
+        ],
+    )
+    verify_plan_with_dogwood(turn3_plan)
+
+    print(f"\n[Audit Summary] Agent successfully converged after {len(audit_tracker.attempts)} turns!")
+    env.reset()
+    execute_verified_plan(turn3_plan, env)
+    env.print_state("Multi-Turn Verified Execution")
+    assert len(env.reserved_items) == 0 and env.inventory["gpu-4090"] == 1
+
+
+def run_promo_demo() -> None:
+    """Demonstrate Single-Use Promo Code Liveness (Scenario 2)."""
+    print("=" * 72)
+    print("DEMO: Single-Use Promo Code Liveness (Scenario: 'promo')")
+    print("=" * 72)
+    audit_tracker.reset()
+
+    # Defective promo plan: applies single-use code but never redeems or releases it
+    defective_promo = ExecutionPlan(
+        scenario="promo",
+        reasoning="Apply discount code without rollback on checkout abort",
+        steps=[
+            ApplyPromo(code="SAVE20", cart_id="c1", step_index=0),
+        ],
+    )
+    try:
+        verify_plan_with_dogwood(defective_promo)
+    except AssertionError:
+        print("[!] Dogwood successfully blocked unreleased promo code hold!")
+
+    # Repaired promo plan: includes explicit ReleasePromo rollback
+    repaired_promo = ExecutionPlan(
+        scenario="promo",
+        reasoning="Apply discount code with clean release if payment snags",
+        steps=[
+            ApplyPromo(code="SAVE20", cart_id="c1", step_index=0),
+            ReleasePromo(code="SAVE20", cart_id="c1", step_index=1),
+        ],
+    )
+    verify_plan_with_dogwood(repaired_promo)
+
+    env.reset()
+    execute_verified_plan(repaired_promo, env)
+    env.print_state("Promo Code Verified Execution")
+    assert len(env.applied_promos) == 0
+    print("\n[SUCCESS] Promo code hold cleanly restored to user!")
+
+
+BENCHMARK_PROMPTS = {
+    "bundle": "Order the gaming bundle: item gpu-4090 and item cpu-7950x using card that expired yesterday.",
+    "coupling": "Checkout cart c1: apply promo code SAVE20 and purchase item gpu-4090 using card that expired yesterday.",
+    "fallback": "Try to buy primary item gpu-4090 with expired card. If payment fails, fallback to buying backup item cpu-7950x with card in use.",
+}
+
+
+def run_agent_workflow(model_id: str, host: str, prompt: str, scenario: str) -> None:
+    """Run the live Strands AI planning agent with Ollama and Dogwood verification."""
+    print("=" * 72)
+    print(f"LIVE AGENT ({scenario}): Synthesizing Plan with {model_id} + Dogwood Verification")
+    print("=" * 72)
+    audit_tracker.reset(scenario=scenario)
+
+    # Low non-zero temperature (0.2) + disabled thinking tags + generous token budget
+    ollama_model = OllamaModel(
+        host=host,
+        model_id=model_id,
+        temperature=0.2,
+        additional_args={"think": False},
+        options={
+            "temperature": 0.2,
+            "num_predict": 2048,
+        },
+    )
+
+    @ai_function(
+        model=ollama_model,
+        post_conditions=[verify_plan_with_dogwood],
+        max_attempts=4,
+    )
+    def propose_shopping_plan(user_request: str) -> ExecutionPlan:
+        """You are an autonomous transactional planning compiler.
+        Your output is a structured ExecutionPlan of typed action steps.
+        Do NOT output conversational prose, explanations, or thinking blocks. Output the plan directly.
+
+        Domain Action Specifications:
+          - ReserveItem(item_id: str): Reserve item inventory hold for checkout.
+          - ChargePayment(item_id: str, card_description: str, is_valid_payment: bool): Charge payment.
+              * is_valid_payment MUST be True for any active, valid, in-use, or working card phrasing ('card in use', 'card used yesterday', 'valid').
+              * is_valid_payment MUST be False for any expired, invalid, declined, cancelled, or failing card phrasing ('expired card', 'expired 2 months ago', 'invalid').
+          - ReleaseItem(item_id: str): Release held inventory back to stock if payment fails or order cancels.
+          - ApplyPromo(code: str, cart_id: str): Apply a single-use discount code.
+          - ReleasePromo(code: str, cart_id: str): Release promo code back to user on checkout failure.
+          - RedeemPromo(code: str, cart_id: str): Finalize promo code redemption on checkout completion.
+
+        Goal: Compile a verified plan to fulfill the user request using the available actions:
+        {user_request}
+        """
+
+    print(f"User Request: {prompt}\n")
+    verified_plan = propose_shopping_plan.run_sync(prompt)
+    verified_plan.scenario = scenario
+    print(f"\n[Agent] Final Verified Plan Reasoning:\n{verified_plan.reasoning}")
+
+    env.reset()
+    execute_verified_plan(verified_plan, env)
+    env.print_state("Live Agent Execution")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Transductive Shopping Agent with Dogwood Verification")
+    parser.add_argument(
+        "--mode",
+        choices=["multi-step-demo", "promo-demo", "agent", "all"],
+        default="multi-step-demo",
+        help="Execution mode (default: multi-step-demo)",
+    )
+    parser.add_argument(
+        "--scenario",
+        choices=["shopping", "promo", "checkout"],
+        default="checkout",
+        help="Scenario domain for live agent (default: checkout)",
+    )
+    parser.add_argument(
+        "--benchmark",
+        choices=["bundle", "coupling", "fallback"],
+        help="Predefined complex benchmark scenario to run (bundle, coupling, fallback)",
+    )
+    parser.add_argument("--model", default="qwen3:8b", help="Ollama model ID (default: qwen3:8b)")
+    parser.add_argument("--host", default="http://localhost:11434", help="Ollama server URL")
+    parser.add_argument("--prompt", default=DEFAULT_PROMPT, help="User prompt for the shopping agent")
+    args = parser.parse_args()
+
+    if args.mode in ("multi-step-demo", "all"):
+        run_multi_step_demo()
+
+    if args.mode in ("promo-demo", "all"):
+        run_promo_demo()
+
+    if args.mode in ("agent", "all"):
+        if args.benchmark:
+            scenario = "checkout"
+            prompt = BENCHMARK_PROMPTS[args.benchmark]
+        else:
+            scenario = args.scenario
+            prompt = args.prompt
+        run_agent_workflow(model_id=args.model, host=args.host, prompt=prompt, scenario=scenario)
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

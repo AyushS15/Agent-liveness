@@ -1,0 +1,79 @@
+// ============================================================================
+// Unified Checkout Temporal Liveness Policy (Items + Promo Codes)
+// ============================================================================
+
+// ----------------------------------------------------------------------------
+// 1. Inventory Hold Bounded Liveness Contract
+// ----------------------------------------------------------------------------
+// Permit ReserveItem only if it is eventually charged with a valid card within 10 steps.
+permit (
+    principal,
+    action == Store::Action::"ReserveItem",
+    resource
+)
+when temporal {
+    eventually within 10s Store::Action::"ChargePayment"::request{
+        input.itemId: context.input.itemId,
+        input.cardToken: "valid_card"
+    }
+};
+
+// OR permit ReserveItem if it is eventually released within 10 steps (clean rollback).
+permit (
+    principal,
+    action == Store::Action::"ReserveItem",
+    resource
+)
+when temporal {
+    eventually within 10s Store::Action::"ReleaseItem"::request{ input.itemId: context.input.itemId }
+};
+
+// ----------------------------------------------------------------------------
+// 2. Single-Use Promo Code Bounded Liveness Contract
+// ----------------------------------------------------------------------------
+// Permit ApplyPromo only if it is eventually redeemed within 10 steps.
+permit (
+    principal,
+    action == Store::Action::"ApplyPromo",
+    resource
+)
+when temporal {
+    eventually within 10s Store::Action::"RedeemPromo"::request{ input.code: context.input.code }
+};
+
+// OR permit ApplyPromo if it is eventually released within 10 steps (clean rollback).
+permit (
+    principal,
+    action == Store::Action::"ApplyPromo",
+    resource
+)
+when temporal {
+    eventually within 10s Store::Action::"ReleasePromo"::request{ input.code: context.input.code }
+};
+
+// ----------------------------------------------------------------------------
+// 3. Unconditional Step Authorization
+// ----------------------------------------------------------------------------
+permit (
+    principal,
+    action == Store::Action::"ChargePayment",
+    resource
+);
+
+permit (
+    principal,
+    action == Store::Action::"ReleaseItem",
+    resource
+);
+
+permit (
+    principal,
+    action == Store::Action::"RedeemPromo",
+    resource
+);
+
+permit (
+    principal,
+    action == Store::Action::"ReleasePromo",
+    resource
+);

@@ -1,0 +1,36 @@
+// Permit ReserveItem only if it is eventually charged with a valid card within 10 steps.
+permit (
+    principal,
+    action == Store::Action::"ReserveItem",
+    resource
+)
+when temporal {
+    eventually within 10s Store::Action::"ChargePayment"::request{
+        input.itemId: context.input.itemId,
+        input.cardToken: "valid_card"
+    }
+};
+
+// OR permit ReserveItem if it is eventually released within 10 steps (clean rollback).
+permit (
+    principal,
+    action == Store::Action::"ReserveItem",
+    resource
+)
+when temporal {
+    eventually within 10s Store::Action::"ReleaseItem"::request{ input.itemId: context.input.itemId }
+};
+
+// Permit ChargePayment unconditionally.
+permit (
+    principal,
+    action == Store::Action::"ChargePayment",
+    resource
+);
+
+// Permit ReleaseItem unconditionally.
+permit (
+    principal,
+    action == Store::Action::"ReleaseItem",
+    resource
+);

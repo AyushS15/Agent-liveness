@@ -1,0 +1,39 @@
+// Permit ApplyPromo only if it is eventually redeemed within 10 steps.
+permit (
+    principal,
+    action == Store::Action::"ApplyPromo",
+    resource
+)
+when temporal {
+    eventually within 10s Store::Action::"RedeemPromo"::request{
+        input.code: context.input.code,
+        input.cartId: context.input.cartId
+    }
+};
+
+// OR permit ApplyPromo if it is eventually released within 10 steps (rollback).
+permit (
+    principal,
+    action == Store::Action::"ApplyPromo",
+    resource
+)
+when temporal {
+    eventually within 10s Store::Action::"ReleasePromo"::request{
+        input.code: context.input.code,
+        input.cartId: context.input.cartId
+    }
+};
+
+// Permit RedeemPromo unconditionally.
+permit (
+    principal,
+    action == Store::Action::"RedeemPromo",
+    resource
+);
+
+// Permit ReleasePromo unconditionally.
+permit (
+    principal,
+    action == Store::Action::"ReleasePromo",
+    resource
+);
