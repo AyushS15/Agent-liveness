@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="s7-title s7-desc" id="slide7_two_layer_pac-root">
+        <title id="s7-title">Two-Layer PAC Liveness Architecture</title>
+        <desc id="s7-desc">Layer stack diagram showing Layer 1 Logical Contract verified by Dogwood within 10 steps decoupled from Layer 2 Runtime PAC tool executing 299 retries with contingent release.</desc>
+        <defs>
+      <style>@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Noto+Serif:ital@0;1&amp;family=Noto+Sans+KR:wght@400;500;600&amp;family=Noto+Serif+KR:wght@400&amp;family=Noto+Sans+TC:wght@400;500;600&amp;family=Noto+Serif+TC:wght@400&amp;display=swap');
+      #slide7_two_layer_pac-root { --color-paper:   #f5f5f5;
+      --color-ink:     #2d3142;
+      --color-muted:   #4f5d75;
+      --color-accent:  #bf4520;
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace; }
+      #slide7_two_layer_pac-root { font-family: var(--font-sans); color: var(--color-ink); }
+      #slide7_two_layer_pac-root .diagram-container { width: 100%; overflow-x: auto; }
+      @media print {
+#slide7_two_layer_pac-root .diagram-container { overflow-x: visible; }
+}</style>
+          <pattern id="slide7_two_layer_pac-dots" width="24" height="24" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r="1" fill="rgba(45,49,66,0.10)"/>
+          </pattern>
+          <marker id="slide7_two_layer_pac-arrow" markerWidth="10" markerHeight="7" refX="8" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#4f5d75"/>
+          </marker>
+          <marker id="slide7_two_layer_pac-arrow-accent" markerWidth="10" markerHeight="7" refX="8" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#bf4520"/>
+          </marker>
+          <marker id="slide7_two_layer_pac-arrow-link" markerWidth="10" markerHeight="7" refX="8" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#2e5aa8"/>
+          </marker>
+        </defs>
+
+        <!-- Background -->
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+        <rect width="100%" height="100%" fill="url(#slide7_two_layer_pac-dots)" opacity="0.6"/>
+
+        <!-- LEFT MARGIN DIRECTION INDICATOR -->
+        <text x="80" y="72" fill="#bf4520" font-size="9.5" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="middle" letter-spacing="0.14em">CONTRACT</text>
+        <line x1="80" y1="88" x2="80" y2="592" stroke="#2d3142" stroke-width="1.4" stroke-opacity="0.35"/>
+        <polygon points="75,92 85,92 80,80" fill="#bf4520"/>
+        <polygon points="75,588 85,588 80,600" fill="#4f5d75"/>
+        <text x="80" y="618" fill="#4f5d75" font-size="9.5" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="middle" letter-spacing="0.14em">RUNTIME</text>
+
+        <!-- LAYER 1: LOGICAL CONTRACT (FOCAL ACCENT) -->
+        <rect x="136" y="56" width="1080" height="224" rx="10" fill="#ffffff"/>
+        <rect x="136" y="56" width="1080" height="224" rx="10" fill="rgba(191,69,32,0.06)" stroke="#bf4520" stroke-width="1.8"/>
+        
+        <text x="164" y="88" fill="#bf4520" font-size="11" font-family="'Geist Mono', monospace" font-weight="600" letter-spacing="0.16em">L1 · LOGICAL PLAN CONTRACT (DOGWOOD FORMAL GATE)</text>
+        <rect x="928" y="68" width="264" height="26" rx="4" fill="#bf4520"/>
+        <text x="1060" y="85" fill="#ffffff" font-size="10.5" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="middle" letter-spacing="0.1em">WINDOW ≤ 10 STEPS (SACRED)</text>
+
+        <!-- L1 Logical Steps -->
+        <line x1="396" y1="168" x2="444" y2="168" stroke="#bf4520" stroke-width="1.8" marker-end="url(#slide7_two_layer_pac-arrow-accent)"/>
+        <line x1="684" y1="168" x2="732" y2="168" stroke="#bf4520" stroke-width="1.8" marker-end="url(#slide7_two_layer_pac-arrow-accent)"/>
+
+        <rect x="164" y="124" width="232" height="88" rx="8" fill="#ffffff" stroke="#bf4520" stroke-width="1.2"/>
+        <text x="280" y="148" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="middle">STEP @0</text>
+        <text x="280" y="174" fill="#2d3142" font-size="16" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">ReserveItem</text>
+        <text x="280" y="196" fill="#4f5d75" font-size="11.5" font-family="'Geist Mono', monospace" text-anchor="middle">Opens inventory hold</text>
+
+        <rect x="448" y="124" width="236" height="88" rx="8" fill="#ffffff" stroke="#bf4520" stroke-width="1.2"/>
+        <text x="566" y="148" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="middle">STEP @1</text>
+        <text x="566" y="174" fill="#2d3142" font-size="16" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">ChargePayment</text>
+        <text x="566" y="196" fill="#bf4520" font-size="11.5" font-family="'Geist Mono', monospace" font-weight="500" text-anchor="middle">delta=0.05, max_retries=299</text>
+
+        <rect x="736" y="124" width="232" height="88" rx="8" fill="#ffffff" stroke="#bf4520" stroke-width="1.2"/>
+        <text x="852" y="148" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="middle">STEP @2 (FALLBACK)</text>
+        <text x="852" y="174" fill="#2d3142" font-size="16" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">ReleaseItem</text>
+        <text x="852" y="196" fill="#4f5d75" font-size="11.5" font-family="'Geist Mono', monospace" text-anchor="middle">Contingent lock release</text>
+
+        <!-- L1 Summary Badge -->
+        <rect x="996" y="124" width="196" height="88" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2" stroke-opacity="0.2"/>
+        <text x="1094" y="152" fill="#bf4520" font-size="11" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="middle">LIVENESS VERIFIED</text>
+        <text x="1094" y="176" fill="#2d3142" font-size="14" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">P(Resolved) = 1.0</text>
+        <text x="1094" y="196" fill="#4f5d75" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle">Eval time &lt; 1ms</text>
+
+        <text x="164" y="256" fill="#2d3142" font-size="12.5" font-family="'Geist', sans-serif">Dogwood only checks this 3-step abstract topology—never inflated to 299 steps (prevents resource starvation).</text>
+
+        <!-- TRANSITION DOWN FROM L1 TO L2 -->
+        <line x1="676" y1="280" x2="676" y2="332" stroke="#2d3142" stroke-width="2" marker-end="url(#slide7_two_layer_pac-arrow)"/>
+        <rect x="546" y="294" width="260" height="22" rx="4" fill="#f5f5f5"/>
+        <text x="676" y="309" fill="#2d3142" font-size="10.5" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="middle" letter-spacing="0.1em">AUTHORIZED 3-STEP PLAN</text>
+
+        <!-- LAYER 2: RUNTIME EXECUTION LAYER -->
+        <rect x="136" y="336" width="1080" height="284" rx="10" fill="#ececec" fill-opacity="0.65" stroke="#2d3142" stroke-width="1.4"/>
+        <text x="164" y="368" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace" font-weight="600" letter-spacing="0.16em">L2 · RUNTIME TOOL EXECUTION (STOCHASTIC PAC HANDLER)</text>
+        <text x="1192" y="368" fill="#4f5d75" font-size="11" font-family="'Geist Mono', monospace" text-anchor="end">N = ceil(ln(delta)/ln(1-p)) = 299 retries</text>
+
+        <!-- L2 Internal Arrows -->
+        <line x1="340" y1="472" x2="392" y2="472" stroke="#4f5d75" stroke-width="1.8" marker-end="url(#slide7_two_layer_pac-arrow)"/>
+        <!-- Branch Success (Top) -->
+        <path d="M 740,444 H 808 Q 816,444 816,436 V 428 Q 816,420 824,420 H 864" fill="none" stroke="#2e5aa8" stroke-width="1.8" marker-end="url(#slide7_two_layer_pac-arrow-link)"/>
+        <!-- Branch Failure -> Release (Bottom) -->
+        <path d="M 740,504 H 808 Q 816,504 816,512 V 532 Q 816,540 824,540 H 864" fill="none" stroke="#bf4520" stroke-width="1.8" marker-end="url(#slide7_two_layer_pac-arrow-accent)"/>
+
+        <!-- Arrow Labels L2 -->
+        <rect x="752" y="400" width="96" height="16" rx="3" fill="#ececec"/>
+        <text x="800" y="412" fill="#2e5aa8" font-size="9.5" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="middle">TRIAL t ≤ 299</text>
+
+        <rect x="748" y="544" width="104" height="16" rx="3" fill="#ececec"/>
+        <text x="800" y="556" fill="#bf4520" font-size="9.5" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="middle">ALL 299 FAIL</text>
+
+        <!-- L2 Node 1: Exec #0 -->
+        <rect x="164" y="416" width="176" height="112" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2" stroke-opacity="0.22"/>
+        <text x="180" y="442" fill="#4f5d75" font-size="9.5" font-family="'Geist Mono', monospace">EXEC #0</text>
+        <text x="180" y="468" fill="#2d3142" font-size="15" font-weight="600" font-family="'Geist', sans-serif">ReserveItem</text>
+        <text x="180" y="492" fill="#4f5d75" font-size="11.5" font-family="'Geist Mono', monospace">Store stock locked</text>
+        <text x="180" y="512" fill="#2e5aa8" font-size="11" font-family="'Geist Mono', monospace" font-weight="600">-&gt; RESERVED</text>
+
+        <!-- L2 Node 2: Exec #1 Stochastic Loop -->
+        <rect x="396" y="396" width="344" height="156" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.6"/>
+        <text x="416" y="422" fill="#4f5d75" font-size="9.5" font-family="'Geist Mono', monospace" letter-spacing="0.1em">EXEC #1 · INTERNAL PAC LOOP</text>
+        <text x="416" y="448" fill="#2d3142" font-size="16" font-weight="600" font-family="'Geist', sans-serif">Probabilistic ChargePayment</text>
+        <rect x="416" y="464" width="304" height="44" rx="4" fill="#f5f5f5" stroke="#2d3142" stroke-width="1" stroke-opacity="0.12"/>
+        <text x="568" y="483" fill="#2d3142" font-size="11.5" font-family="'Geist Mono', monospace" text-anchor="middle">for trial in 1..299: attempt(p=0.01)</text>
+        <text x="568" y="501" fill="#bf4520" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle">Target Confidence: 95.0% (1 - delta)</text>
+        <text x="416" y="534" fill="#4f5d75" font-size="11" font-family="'Geist', sans-serif">Logs: "succeeded on trial #49 / 299 required"</text>
+
+        <!-- L2 Outcome Top: Paid -->
+        <rect x="868" y="388" width="324" height="76" rx="8" fill="#ffffff" stroke="#2e5aa8" stroke-width="1.4"/>
+        <text x="888" y="414" fill="#2e5aa8" font-size="10" font-family="'Geist Mono', monospace" font-weight="600">OUTCOME A · 89% EMPIRICAL SUCCESS</text>
+        <text x="888" y="438" fill="#2d3142" font-size="15" font-weight="600" font-family="'Geist', sans-serif">PAID (Skip Step #2 Release)</text>
+        <text x="888" y="456" fill="#4f5d75" font-size="11" font-family="'Geist Mono', monospace">Hold converted to sale · 0 leaked holds</text>
+
+        <!-- L2 Outcome Bottom: Fallback Release -->
+        <rect x="868" y="496" width="324" height="92" rx="8" fill="#ffffff"/>
+        <rect x="868" y="496" width="324" height="92" rx="8" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.6"/>
+        <text x="888" y="520" fill="#bf4520" font-size="10" font-family="'Geist Mono', monospace" font-weight="600">OUTCOME B · CONTINGENT ROLLBACK</text>
+        <text x="888" y="544" fill="#2d3142" font-size="15" font-weight="600" font-family="'Geist', sans-serif">Exec #2: ReleaseItem Triggered</text>
+        <text x="888" y="568" fill="#bf4520" font-size="11.5" font-family="'Geist Mono', monospace" font-weight="600">-&gt; RELEASED (0.0% Hold Leak Rate!)</text>
+
+        <!-- Footer -->
+        <text x="136" y="678" fill="#4f5d75" font-size="11" font-family="'Geist Mono', monospace" letter-spacing="0.14em">DECOUPLED ARCHITECTURE</text>
+        <text x="348" y="678" fill="#2d3142" font-size="15" font-family="'Instrument Serif', serif" font-style="italic">Separating logical contracts from stochastic retries achieves 89% reachability with 0.0% starvation.</text>
+      </svg>

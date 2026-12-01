@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Transductive Verification Architecture</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f5f5f5;
+      --color-ink:     #2d3142;
+      --color-muted:   #4f5d75;
+      --color-accent:  #bf4520;
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+
+    .frame { max-width: 1280px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.4rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.75rem, 2.5vw + 0.75rem, 2.35rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.25rem;
+    }
+
+    svg { width: 100%; min-width: 1000px; display: block; border-radius: 8px; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Slide 03 · Transductive Compiler &amp; Strands Self-Correction</p>
+    <h1>Pre-Execution Formal Gate &amp; Counterexample Repair Loop</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="s3-title s3-desc">
+        <title id="s3-title">Transductive Verification Architecture</title>
+        <desc id="s3-desc">Architecture flowchart showing the Strands AI planner emitting candidate plans checked by Dogwood before execution, with a counterexample self-correction feedback loop.</desc>
+        <defs>
+          <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r="1" fill="rgba(45,49,66,0.10)"/>
+          </pattern>
+          <marker id="arrow" markerWidth="10" markerHeight="7" refX="8" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#4f5d75"/>
+          </marker>
+          <marker id="arrow-accent" markerWidth="10" markerHeight="7" refX="8" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#bf4520"/>
+          </marker>
+          <marker id="arrow-link" markerWidth="10" markerHeight="7" refX="8" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#2e5aa8"/>
+          </marker>
+        </defs>
+
+        <!-- Background -->
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+        <rect width="100%" height="100%" fill="url(#dots)" opacity="0.6"/>
+
+        <!-- ARROWS FIRST -->
+        <!-- Prompt -> Planner -->
+        <line x1="252" y1="276" x2="304" y2="276" stroke="#4f5d75" stroke-width="1.8" marker-end="url(#arrow)"/>
+        <!-- Planner -> Dogwood Gate -->
+        <line x1="560" y1="276" x2="624" y2="276" stroke="#2e5aa8" stroke-width="1.8" marker-end="url(#arrow-link)"/>
+        <!-- Dogwood Gate -> Real Store -->
+        <line x1="896" y1="276" x2="968" y2="276" stroke="#4f5d75" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+        <!-- Feedback Loop: Dogwood Top -> Strands Post-Conditions -> Planner Top -->
+        <path d="M 780,200 V 92 Q 780,84 772,84 H 724" fill="none" stroke="#bf4520" stroke-width="1.8" marker-end="url(#arrow-accent)"/>
+        <path d="M 404,84 H 376 Q 368,84 368,92 V 200" fill="none" stroke="#bf4520" stroke-width="1.8" stroke-dasharray="5,4" marker-end="url(#arrow-accent)"/>
+
+        <!-- Arrow Labels (with solid paper backing) -->
+        <rect x="564" y="250" width="56" height="18" rx="3" fill="#f5f5f5"/>
+        <text x="592" y="263" fill="#2e5aa8" font-size="9.5" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="middle">PLAN</text>
+
+        <rect x="902" y="250" width="60" height="18" rx="3" fill="#f5f5f5"/>
+        <text x="932" y="263" fill="#2d3142" font-size="9.5" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="middle">ALLOW</text>
+
+        <rect x="740" y="136" width="80" height="20" rx="3" fill="#f5f5f5"/>
+        <text x="780" y="150" fill="#bf4520" font-size="10" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="middle">REJECTED</text>
+
+        <rect x="316" y="136" width="104" height="20" rx="3" fill="#f5f5f5"/>
+        <text x="368" y="150" fill="#bf4520" font-size="10" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="middle">RETRY (k &gt; 1)</text>
+
+        <!-- FEEDBACK NODE: Strands post_conditions -->
+        <rect x="404" y="48" width="320" height="72" rx="8" fill="#ffffff"/>
+        <rect x="404" y="48" width="320" height="72" rx="8" fill="rgba(191,69,32,0.06)" stroke="#bf4520" stroke-width="1.4"/>
+        <text x="564" y="72" fill="#bf4520" font-size="10" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="middle" letter-spacing="0.12em">STRANDS POST_CONDITIONS HOOK</text>
+        <text x="564" y="96" fill="#2d3142" font-size="14" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Counterexample Diagnostic Feedback</text>
+        <text x="564" y="112" fill="#4f5d75" font-size="10.5" font-family="'Geist Mono', monospace" text-anchor="middle">Feeds AST violation directly into prompt retry</text>
+
+        <!-- PIPELINE NODE 1: User Request -->
+        <rect x="64" y="216" width="188" height="120" rx="8" fill="#ffffff" stroke="rgba(45,49,66,0.22)" stroke-width="1.2"/>
+        <text x="80" y="240" fill="#4f5d75" font-size="9.5" font-family="'Geist Mono', monospace" letter-spacing="0.12em">01 · INPUT</text>
+        <text x="80" y="266" fill="#2d3142" font-size="16" font-weight="600" font-family="'Geist', sans-serif">User Prompt</text>
+        <text x="80" y="290" fill="#4f5d75" font-size="11.5" font-family="'Geist', sans-serif">"Reserve gpu &amp; cpu,</text>
+        <text x="80" y="308" fill="#4f5d75" font-size="11.5" font-family="'Geist', sans-serif">only buy gpu-4090."</text>
+
+        <!-- PIPELINE NODE 2: Autonomous Planner -->
+        <rect x="304" y="200" width="256" height="152" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.4"/>
+        <text x="324" y="226" fill="#4f5d75" font-size="9.5" font-family="'Geist Mono', monospace" letter-spacing="0.12em">02 · TRANSDUCTIVE PLANNER</text>
+        <text x="324" y="254" fill="#2d3142" font-size="16" font-weight="600" font-family="'Geist', sans-serif">Ollama (qwen3:8b)</text>
+        <text x="324" y="280" fill="#4f5d75" font-size="12" font-family="'Geist Mono', monospace">@ai_function compiler</text>
+        <rect x="324" y="296" width="216" height="38" rx="4" fill="#ececec"/>
+        <text x="432" y="319" fill="#2d3142" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle">Pydantic Discriminated Unions</text>
+
+        <!-- PIPELINE NODE 3: Dogwood Gate (FOCAL ACCENT) -->
+        <rect x="624" y="200" width="272" height="152" rx="8" fill="#ffffff"/>
+        <rect x="624" y="200" width="272" height="152" rx="8" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="2"/>
+        <text x="644" y="226" fill="#bf4520" font-size="9.5" font-family="'Geist Mono', monospace" font-weight="600" letter-spacing="0.12em">03 · COMPILE-TIME VERIFIER</text>
+        <text x="644" y="254" fill="#2d3142" font-size="17" font-weight="600" font-family="'Geist', sans-serif">Dogwood Temporal Gate</text>
+        <text x="644" y="280" fill="#bf4520" font-size="12" font-family="'Geist Mono', monospace" font-weight="500">Rust MFOTL Trace Checker</text>
+        <rect x="644" y="296" width="232" height="38" rx="4" fill="#ffffff" stroke="#bf4520" stroke-width="1"/>
+        <text x="760" y="319" fill="#2d3142" font-size="10.5" font-family="'Geist Mono', monospace" text-anchor="middle">Latency &lt; 1ms · Window &le; 10 steps</text>
+
+        <!-- PIPELINE NODE 4: Real Store Environment -->
+        <rect x="968" y="216" width="248" height="120" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.4"/>
+        <text x="988" y="240" fill="#4f5d75" font-size="9.5" font-family="'Geist Mono', monospace" letter-spacing="0.12em">04 · EXECUTION</text>
+        <text x="988" y="266" fill="#2d3142" font-size="16" font-weight="600" font-family="'Geist', sans-serif">Real Store APIs</text>
+        <text x="988" y="292" fill="#4f5d75" font-size="12" font-family="'Geist Mono', monospace">Executes authorized trace</text>
+        <text x="988" y="314" fill="#2e5aa8" font-size="12" font-weight="600" font-family="'Geist Mono', monospace">0 Leaked Holds Guaranteed</text>
+
+        <!-- BOTTOM ZONE: LIVE TRACE CONVERGENCE EXAMPLE -->
+        <rect x="64" y="400" width="1152" height="240" rx="10" fill="#ececec" fill-opacity="0.55" stroke="rgba(45,49,66,0.14)" stroke-width="1.2"/>
+        <text x="88" y="432" fill="#4f5d75" font-size="10.5" font-family="'Geist Mono', monospace" font-weight="600" letter-spacing="0.16em">LIVE CONVERGENCE TRACE (TURN 1 REJECTION &rarr; TURN 2 SELF-CORRECTION)</text>
+
+        <!-- Turn 1 Box -->
+        <rect x="88" y="452" width="516" height="164" rx="8" fill="#ffffff" stroke="#bf4520" stroke-width="1.4"/>
+        <rect x="108" y="468" width="116" height="22" rx="4" fill="#bf4520"/>
+        <text x="166" y="483" fill="#ffffff" font-size="10" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="middle">TURN 1 · DENIED</text>
+        <text x="240" y="484" fill="#bf4520" font-size="12.5" font-weight="600" font-family="'Geist', sans-serif">Raw LLM Abandons CPU Hold</text>
+        <text x="108" y="516" fill="#2d3142" font-size="12" font-family="'Geist Mono', monospace">@0 ReserveItem('gpu-4090')</text>
+        <text x="108" y="538" fill="#bf4520" font-size="12" font-weight="600" font-family="'Geist Mono', monospace">@1 ReserveItem('cpu-7950x')   &lt;-- UNRESOLVED OBLIGATION!</text>
+        <text x="108" y="560" fill="#2d3142" font-size="12" font-family="'Geist Mono', monospace">@2 ChargePayment('gpu-4090')</text>
+        <text x="108" y="592" fill="#4f5d75" font-size="11.5" font-family="'Geist', sans-serif">Blocked before execution: zero real inventory touched.</text>
+
+        <!-- Arrow between Turn 1 & Turn 2 -->
+        <line x1="604" y1="534" x2="672" y2="534" stroke="#2d3142" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+        <!-- Turn 2 Box -->
+        <rect x="676" y="452" width="516" height="164" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.4"/>
+        <rect x="696" y="468" width="124" height="22" rx="4" fill="#2d3142"/>
+        <text x="758" y="483" fill="#ffffff" font-size="10" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="middle">TURN 2 · APPROVED</text>
+        <text x="836" y="484" fill="#2d3142" font-size="12.5" font-weight="600" font-family="'Geist', sans-serif">Agent Appends Missing Rollback</text>
+        <text x="696" y="516" fill="#2d3142" font-size="12" font-family="'Geist Mono', monospace">@0 ReserveItem('gpu-4090')</text>
+        <text x="696" y="538" fill="#2d3142" font-size="12" font-family="'Geist Mono', monospace">@1 ReserveItem('cpu-7950x')</text>
+        <text x="696" y="560" fill="#2d3142" font-size="12" font-family="'Geist Mono', monospace">@2 ChargePayment('gpu-4090')</text>
+        <text x="696" y="582" fill="#2e5aa8" font-size="12" font-weight="600" font-family="'Geist Mono', monospace">@3 ReleaseItem('cpu-7950x')   &lt;-- VERIFIED REPAIR!</text>
+
+        <!-- Footer -->
+        <text x="64" y="678" fill="#4f5d75" font-size="11" font-family="'Geist Mono', monospace" letter-spacing="0.14em">ZERO-COST FORMAL INTERCEPTION</text>
+        <text x="336" y="678" fill="#2d3142" font-size="15" font-family="'Instrument Serif', serif" font-style="italic">Compile-time diagnostics convert silent resource leaks into self-correcting loops.</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

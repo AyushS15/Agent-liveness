@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bounded Future-Time MFOTL Extension</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f5f5f5;
+      --color-ink:     #2d3142;
+      --color-muted:   #4f5d75;
+      --color-accent:  #bf4520;
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+
+    .frame { max-width: 1280px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.4rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.75rem, 2.5vw + 0.75rem, 2.35rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.25rem;
+    }
+
+    svg { width: 100%; min-width: 1000px; display: block; border-radius: 8px; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Slide 02 · Dogwood Engine Contribution (Rust)</p>
+    <h1>From Past-Only Monitoring to Bounded Future-Time MFOTL</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="s2-title s2-desc">
+        <title id="s2-title">Past-Only vs. Bounded Future-Time MFOTL Timeline</title>
+        <desc id="s2-desc">Comparison of classical past-only Dogwood evaluation over historical traces versus our extended bounded future-time MFOTL forward horizon over 10 discrete steps.</desc>
+        <defs>
+          <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r="1" fill="rgba(45,49,66,0.10)"/>
+          </pattern>
+          <marker id="arrow" markerWidth="10" markerHeight="7" refX="8" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#4f5d75"/>
+          </marker>
+          <marker id="arrow-accent" markerWidth="10" markerHeight="7" refX="8" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#bf4520"/>
+          </marker>
+        </defs>
+
+        <!-- Background -->
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+        <rect width="100%" height="100%" fill="url(#dots)" opacity="0.6"/>
+
+        <!-- TOP TRACK: CLASSICAL DOGWOOD (PAST-ONLY) -->
+        <rect x="64" y="48" width="1152" height="248" rx="10" fill="#ececec" fill-opacity="0.55" stroke="rgba(45,49,66,0.16)" stroke-width="1.2"/>
+        <text x="92" y="84" fill="#4f5d75" font-size="11" font-family="'Geist Mono', monospace" font-weight="600" letter-spacing="0.16em">EXISTING AWS DOGWOOD · PAST-ONLY MFOTL</text>
+        <text x="1188" y="84" fill="#4f5d75" font-size="11" font-family="'Geist Mono', monospace" text-anchor="end">since · formerly within</text>
+
+        <!-- Past Timeline Axis (cleanly routed below boxes at y=254) -->
+        <line x1="120" y1="254" x2="1140" y2="254" stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="4,4"/>
+        <!-- Past Window Fill -->
+        <rect x="140" y="128" width="460" height="96" rx="8" fill="#ffffff" stroke="#4f5d75" stroke-width="1.4"/>
+        <text x="370" y="156" fill="#4f5d75" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.12em">HISTORICAL LOOKBACK [0 .. i]</text>
+        <text x="370" y="184" fill="#2d3142" font-size="15" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Evaluates Past History Only</text>
+        <text x="370" y="206" fill="#4f5d75" font-size="12" font-family="'Geist Mono', monospace" text-anchor="middle">"Was user authorized in last hour?"</text>
+
+        <!-- Current Decision Point Marker (Top) -->
+        <circle cx="600" cy="254" r="6" fill="#2d3142"/>
+        <line x1="600" y1="224" x2="600" y2="254" stroke="#2d3142" stroke-width="1.4" stroke-dasharray="3,3"/>
+        <text x="600" y="278" fill="#2d3142" font-size="11.5" font-weight="600" font-family="'Geist Mono', monospace" text-anchor="middle">Step @i (Decision)</text>
+
+        <!-- Blind Future Box (Top) -->
+        <rect x="640" y="136" width="480" height="80" rx="8" fill="#ffffff" fill-opacity="0.6" stroke="rgba(45,49,66,0.28)" stroke-width="1.4" stroke-dasharray="6,4"/>
+        <text x="880" y="170" fill="#4f5d75" font-size="14" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Future Blind Spot [i+1 .. &infin;]</text>
+        <text x="880" y="194" fill="#4f5d75" font-size="11.5" font-family="'Geist Mono', monospace" text-anchor="middle">Cannot verify whether opened hold will ever resolve</text>
+
+        <!-- BOTTOM TRACK: OUR EXTENDED DOGWOOD (BOUNDED FUTURE-TIME) -->
+        <rect x="64" y="332" width="1152" height="304" rx="10" fill="rgba(191,69,32,0.04)" stroke="#bf4520" stroke-width="1.5"/>
+        <text x="92" y="368" fill="#bf4520" font-size="11" font-family="'Geist Mono', monospace" font-weight="600" letter-spacing="0.16em">OUR EXTENDED DOGWOOD · BOUNDED FUTURE-TIME MFOTL (AST + TRACE CHECKER)</text>
+        <text x="1188" y="368" fill="#bf4520" font-size="11" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="end">eventually within 10 steps</text>
+
+        <!-- Future Timeline Axis (cleanly routed below nodes at y=572) -->
+        <line x1="120" y1="572" x2="1160" y2="572" stroke="#2d3142" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+        <!-- Connecting arrows between stages -->
+        <line x1="332" y1="484" x2="364" y2="484" stroke="#bf4520" stroke-width="1.8" marker-end="url(#arrow-accent)"/>
+        <line x1="900" y1="484" x2="932" y2="484" stroke="#4f5d75" stroke-width="1.8" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+
+        <!-- Initiation Node @0 -->
+        <rect x="120" y="424" width="212" height="120" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.4"/>
+        <text x="226" y="450" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.12em">STEP @0 · INITIATED</text>
+        <text x="226" y="480" fill="#2d3142" font-size="15.5" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">ReserveItem</text>
+        <text x="226" y="502" fill="#4f5d75" font-size="12" font-family="'Geist Mono', monospace" text-anchor="middle">itemId: "gpu-4090"</text>
+        <text x="226" y="526" fill="#bf4520" font-size="11" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="middle">Opens Obligation</text>
+
+        <!-- Forward Horizon Box (FOCAL ACCENT) -->
+        <rect x="368" y="412" width="532" height="140" rx="8" fill="#ffffff"/>
+        <rect x="368" y="412" width="532" height="140" rx="8" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="2"/>
+        <rect x="492" y="400" width="284" height="22" rx="4" fill="#bf4520"/>
+        <text x="634" y="415" fill="#ffffff" font-size="10.5" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="middle" letter-spacing="0.12em">BOUNDED HORIZON [0 .. 10 STEPS]</text>
+
+        <!-- Witness Nodes Inside Horizon -->
+        <rect x="396" y="440" width="224" height="88" rx="6" fill="#ffffff" stroke="#bf4520" stroke-width="1.2"/>
+        <text x="508" y="464" fill="#bf4520" font-size="10" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="middle">STEP @1 · FULFILLED</text>
+        <text x="508" y="488" fill="#2d3142" font-size="14" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">ChargePayment</text>
+        <text x="508" y="510" fill="#4f5d75" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle">cardToken == "valid_card"</text>
+
+        <text x="634" y="489" fill="#bf4520" font-size="14" font-weight="600" font-family="'Geist Mono', monospace" text-anchor="middle">OR</text>
+
+        <rect x="652" y="440" width="224" height="88" rx="6" fill="#ffffff" stroke="#bf4520" stroke-width="1.2"/>
+        <text x="764" y="464" fill="#bf4520" font-size="10" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="middle">STEP @2..10 · ROLLBACK</text>
+        <text x="764" y="488" fill="#2d3142" font-size="14" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">ReleaseItem</text>
+        <text x="764" y="510" fill="#4f5d75" font-size="11" font-family="'Geist Mono', monospace" text-anchor="middle">itemId == context.itemId</text>
+
+        <!-- Anti-starvation Horizon Wall -->
+        <rect x="936" y="424" width="244" height="120" rx="8" fill="#ececec" stroke="#2d3142" stroke-width="1.4"/>
+        <text x="1058" y="454" fill="#2d3142" font-size="10.5" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="middle" letter-spacing="0.1em">DEADLINE WALL (@10)</text>
+        <text x="1058" y="484" fill="#bf4520" font-size="15" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Violation Triggered</text>
+        <text x="1058" y="508" fill="#4f5d75" font-size="11.5" font-family="'Geist Mono', monospace" text-anchor="middle">If no witness by Step @10,</text>
+        <text x="1058" y="526" fill="#4f5d75" font-size="11.5" font-family="'Geist Mono', monospace" text-anchor="middle">DENY before execution!</text>
+
+        <!-- Discrete Step Ticks along Spine -->
+        <circle cx="226" cy="572" r="4" fill="#2d3142"/>
+        <circle cx="508" cy="572" r="4" fill="#bf4520"/>
+        <circle cx="764" cy="572" r="4" fill="#bf4520"/>
+        <circle cx="1058" cy="572" r="4" fill="#2d3142"/>
+        <text x="226" y="596" fill="#2d3142" font-size="11.5" font-weight="600" font-family="'Geist Mono', monospace" text-anchor="middle">@0</text>
+        <text x="508" y="596" fill="#bf4520" font-size="11.5" font-weight="600" font-family="'Geist Mono', monospace" text-anchor="middle">@1</text>
+        <text x="764" y="596" fill="#bf4520" font-size="11.5" font-weight="600" font-family="'Geist Mono', monospace" text-anchor="middle">@2 .. @9</text>
+        <text x="1058" y="596" fill="#2d3142" font-size="11.5" font-weight="600" font-family="'Geist Mono', monospace" text-anchor="middle">@10 (Max Ceiling)</text>
+
+        <!-- Footer -->
+        <text x="64" y="678" fill="#4f5d75" font-size="11" font-family="'Geist Mono', monospace" letter-spacing="0.14em">DISCRETE STEP CHRONOLOGY</text>
+        <text x="312" y="678" fill="#2d3142" font-size="15" font-family="'Instrument Serif', serif" font-style="italic">Step budgets eliminate wall-clock noise, creating a deterministic anti-starvation guarantee at compile time.</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

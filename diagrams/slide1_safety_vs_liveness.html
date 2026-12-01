@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Safety vs. Liveness in Transactional AI</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f5f5f5;
+      --color-ink:     #2d3142;
+      --color-muted:   #4f5d75;
+      --color-accent:  #bf4520;
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+
+    .frame { max-width: 1280px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.4rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.75rem, 2.5vw + 0.75rem, 2.35rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.25rem;
+    }
+
+    svg { width: 100%; min-width: 1000px; display: block; border-radius: 8px; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Slide 01 · Formal Problem Formulation</p>
+    <h1>Why Safety Is Insufficient for Transactional Agents</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="s1-title s1-desc">
+        <title id="s1-title">Safety vs. Liveness Comparison</title>
+        <desc id="s1-desc">Side-by-side comparison showing why traditional AI safety filters still allow transactional lock starvation, whereas bounded liveness guarantees release within 10 steps.</desc>
+        <defs>
+          <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r="1" fill="rgba(45,49,66,0.10)"/>
+          </pattern>
+          <marker id="arrow" markerWidth="10" markerHeight="7" refX="8" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#4f5d75"/>
+          </marker>
+          <marker id="arrow-accent" markerWidth="10" markerHeight="7" refX="8" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#bf4520"/>
+          </marker>
+        </defs>
+
+        <!-- Background -->
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+        <rect width="100%" height="100%" fill="url(#dots)" opacity="0.6"/>
+
+        <!-- LEFT ZONE: SAFETY (Conventional) -->
+        <rect x="64" y="48" width="536" height="584" rx="10" fill="#ececec" fill-opacity="0.55" stroke="rgba(45,49,66,0.15)" stroke-width="1.2"/>
+        <rect x="200" y="38" width="264" height="20" rx="4" fill="#f5f5f5"/>
+        <text x="332" y="52" fill="#4f5d75" font-size="11" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="middle" letter-spacing="0.16em">SAFETY (WHAT EVERYONE TESTS)</text>
+
+        <!-- RIGHT ZONE: LIVENESS (Our System) -->
+        <rect x="680" y="48" width="536" height="584" rx="10" fill="rgba(191,69,32,0.04)" stroke="#bf4520" stroke-width="1.4"/>
+        <rect x="812" y="38" width="272" height="20" rx="4" fill="#f5f5f5"/>
+        <text x="948" y="52" fill="#bf4520" font-size="11" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="middle" letter-spacing="0.16em">LIVENESS (OUR FORMAL FOCUS)</text>
+
+        <!-- Center Divider -->
+        <line x1="640" y1="72" x2="640" y2="620" stroke="rgba(45,49,66,0.12)" stroke-width="1" stroke-dasharray="6,6"/>
+
+        <!-- LEFT FLOW ARROWS -->
+        <line x1="332" y1="192" x2="332" y2="232" stroke="#4f5d75" stroke-width="1.6" marker-end="url(#arrow)"/>
+        <line x1="332" y1="316" x2="332" y2="356" stroke="#4f5d75" stroke-width="1.6" marker-end="url(#arrow)"/>
+        <line x1="332" y1="440" x2="332" y2="480" stroke="#4f5d75" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+        <!-- RIGHT FLOW ARROWS -->
+        <line x1="948" y1="192" x2="948" y2="232" stroke="#bf4520" stroke-width="1.8" marker-end="url(#arrow-accent)"/>
+        <line x1="948" y1="316" x2="948" y2="356" stroke="#bf4520" stroke-width="1.8" marker-end="url(#arrow-accent)"/>
+        <line x1="948" y1="440" x2="948" y2="480" stroke="#bf4520" stroke-width="1.8" marker-end="url(#arrow-accent)"/>
+
+        <!-- LEFT NODES -->
+        <!-- Node L1 -->
+        <rect x="116" y="108" width="432" height="84" rx="8" fill="#ffffff" stroke="rgba(45,49,66,0.22)" stroke-width="1.2"/>
+        <text x="136" y="132" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" letter-spacing="0.12em">STEP 01 · AUTHORIZED TOOL CALL</text>
+        <text x="136" y="156" fill="#2d3142" font-size="16" font-weight="600" font-family="'Geist', sans-serif">Agent Initiates Inventory Lock</text>
+        <text x="136" y="178" fill="#4f5d75" font-size="12" font-family="'Geist Mono', monospace">ReserveItem(item_id="gpu-4090")</text>
+
+        <!-- Node L2 -->
+        <rect x="116" y="236" width="432" height="80" rx="8" fill="#ffffff" stroke="rgba(45,49,66,0.22)" stroke-width="1.2"/>
+        <text x="136" y="260" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" letter-spacing="0.12em">STEP 02 · STATIC GUARDRAILS PASS</text>
+        <text x="136" y="284" fill="#2d3142" font-size="16" font-weight="600" font-family="'Geist', sans-serif">Prompt Filters &amp; RBAC Checks</text>
+        <text x="136" y="304" fill="#4f5d75" font-size="12" font-family="'Geist Mono', monospace">Valid schema · Authorized principal · Non-toxic</text>
+
+        <!-- Node L3 -->
+        <rect x="116" y="360" width="432" height="80" rx="8" fill="#ffffff" stroke="rgba(45,49,66,0.22)" stroke-width="1.2"/>
+        <text x="136" y="384" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" letter-spacing="0.12em">STEP 03 · RUNTIME DISRUPTION</text>
+        <text x="136" y="408" fill="#2d3142" font-size="16" font-weight="600" font-family="'Geist', sans-serif">Payment Declined or Gateway Snags</text>
+        <text x="136" y="428" fill="#4f5d75" font-size="12" font-family="'Geist Mono', monospace">Unguarded agent halts or hallucinates done</text>
+
+        <!-- Node L4 (Outcome Fail) -->
+        <rect x="116" y="484" width="432" height="108" rx="8" fill="#ececec" stroke="#4f5d75" stroke-width="1.6"/>
+        <rect x="136" y="502" width="124" height="22" rx="4" fill="#2d3142"/>
+        <text x="198" y="517" fill="#ffffff" font-size="10" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="middle" letter-spacing="0.1em">LIVENESS VIOLATION</text>
+        <text x="136" y="548" fill="#2d3142" font-size="17" font-weight="600" font-family="'Geist', sans-serif">Dangling Hold &amp; Resource Starvation</text>
+        <text x="136" y="572" fill="#4f5d75" font-size="12.5" font-family="'Geist', sans-serif">100% "Safe", yet GPU lock remains frozen indefinitely.</text>
+
+        <!-- RIGHT NODES -->
+        <!-- Node R1 -->
+        <rect x="732" y="108" width="432" height="84" rx="8" fill="#ffffff" stroke="rgba(45,49,66,0.22)" stroke-width="1.2"/>
+        <text x="752" y="132" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" letter-spacing="0.12em">STEP 01 · OBLIGATION OPENED AT @0</text>
+        <text x="752" y="156" fill="#2d3142" font-size="16" font-weight="600" font-family="'Geist', sans-serif">Plan Compiles Inventory Hold</text>
+        <text x="752" y="178" fill="#4f5d75" font-size="12" font-family="'Geist Mono', monospace">ReserveItem("gpu-4090") opens obligation</text>
+
+        <!-- Node R2 (FOCAL) -->
+        <rect x="732" y="236" width="432" height="80" rx="8" fill="#ffffff"/>
+        <rect x="732" y="236" width="432" height="80" rx="8" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.8"/>
+        <text x="752" y="260" fill="#bf4520" font-size="10" font-family="'Geist Mono', monospace" font-weight="600" letter-spacing="0.12em">STEP 02 · DOGWOOD TEMPORAL GATE</text>
+        <text x="752" y="284" fill="#2d3142" font-size="16" font-weight="600" font-family="'Geist', sans-serif">Bounded Future-Time MFOTL Check</text>
+        <text x="752" y="304" fill="#bf4520" font-size="12" font-family="'Geist Mono', monospace" font-weight="500">eventually within 10 steps (Paid || Released)</text>
+
+        <!-- Node R3 -->
+        <rect x="732" y="360" width="432" height="80" rx="8" fill="#ffffff" stroke="rgba(45,49,66,0.22)" stroke-width="1.2"/>
+        <text x="752" y="384" fill="#4f5d75" font-size="10" font-family="'Geist Mono', monospace" letter-spacing="0.12em">STEP 03 · CONTINGENCY EXECUTION</text>
+        <text x="752" y="408" fill="#2d3142" font-size="16" font-weight="600" font-family="'Geist', sans-serif">Guaranteed Resolution Branch</text>
+        <text x="752" y="428" fill="#4f5d75" font-size="12" font-family="'Geist Mono', monospace">If payment fails, ReleaseItem executes cleanly</text>
+
+        <!-- Node R4 (Outcome Pass) -->
+        <rect x="732" y="484" width="432" height="108" rx="8" fill="#ffffff"/>
+        <rect x="732" y="484" width="432" height="108" rx="8" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.8"/>
+        <rect x="752" y="502" width="136" height="22" rx="4" fill="#bf4520"/>
+        <text x="820" y="517" fill="#ffffff" font-size="10" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="middle" letter-spacing="0.1em">LIVENESS GUARANTEED</text>
+        <text x="752" y="548" fill="#2d3142" font-size="17" font-weight="600" font-family="'Geist', sans-serif">Zero Leaked Holds · Provable Finality</text>
+        <text x="752" y="572" fill="#4f5d75" font-size="12.5" font-family="'Geist', sans-serif">100% of locks resolved or restored within &le; 10 steps.</text>
+
+        <!-- Footer Axiom -->
+        <text x="64" y="678" fill="#4f5d75" font-size="11" font-family="'Geist Mono', monospace" letter-spacing="0.14em">ALPERN &amp; SCHNEIDER (1985)</text>
+        <text x="308" y="678" fill="#2d3142" font-size="15" font-family="'Instrument Serif', serif" font-style="italic">Safety guarantees "nothing bad happens"; Liveness guarantees "good things must eventually happen."</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>
