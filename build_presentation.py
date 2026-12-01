@@ -698,47 +698,52 @@ Our Two-Layer PAC architecture achieves the ideal frontier: it maintains a 0.0% 
 This confirms that formal liveness and empirical goal reachability can be reconciled in stochastic environments.""")
 
     # =========================================================================
-    # SLIDE 10: Open Frontiers & Conclusion
+    # SLIDE 10: Future Direction — Vector 5 (Who Audits the Auditor?)
     # =========================================================================
     s10 = prs.slides.add_slide(blank_layout)
     set_slide_bg(s10)
-    add_header(s10, "Slide 10 · Research Roadmap & Conclusion", "Future Frontiers in Formal Agent Liveness", 10)
+    add_header(s10, "Slide 10 · Future Direction & Conclusion", "Future Direction: Who Audits the Auditor?", 10)
 
-    add_bullets(s10, 0.65, 1.55, 12.0, 1.3, [
-        ("Delivered Foundation", "Bounded Future-Time Dogwood engine + Strands transductive repair + Two-Layer PAC Liveness (0% hold leaks)."),
-        ("Branching & Multi-Agent Extensions", "Scaling from single linear paths to CTL* contingency trees and Lyapunov multi-agent dialogue convergence."),
-    ], font_size=13.5)
+    add_bullets(s10, 0.65, 1.75, 12.0, 2.1, [
+        ("The Specification Bottleneck", "Today, human logicians hand-author Cedar policies; open-ended tasks have no pre-written contracts."),
+        ("Specification Collapse Hazard", "If an LLM synthesizes its own policy, it can game the verifier (vacuous triggers, k = ∞, or 'true' rules)."),
+        ("Next Step: Mutation Testing & Auditor Agents", "Use an independent Auditor Agent validated by injecting leaky plans to prove the synthesized contract rejects them."),
+    ], font_size=14.5)
 
-    # Native Tree Diagram
-    add_card(s10, 4.15, 2.95, 5.0, 0.85, "FOUNDATION DELIVERED", "Transductive PAC Agent Liveness", "Dogwood Rust MFOTL + Strands + Two-Layer Retries", fill_color=ACCENT_TINT, border_color=ACCENT, border_width=1.8, tag_color=ACCENT, center=True)
+    # Clean 3-Stage Horizontal Flow Diagram for Vector 5
+    add_card(
+        s10, 0.65, 4.3, 3.55, 2.35,
+        "01 · THE BOTTLENECK",
+        "Ambiguous User Intent",
+        "\"Organize my tax receipts\"\n\nNo pre-written Cedar\npolicy exists!",
+        fill_color=PAPER_2, border_color=RULE, tag_color=MUTED, title_size=16, sub_size=12, center=True
+    )
+    add_arrow_connector(s10, 4.2, 5.47, 4.75, 5.47, MUTED)
 
-    # Tree Orthogonal Bus
-    add_arrow_connector(s10, 6.65, 3.8, 6.65, 4.35, MUTED)
-    bus = s10.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, Inches(2.5), Inches(4.12), Inches(10.8), Inches(4.12))
-    bus.line.color.rgb = MUTED; bus.line.width = Pt(1.5)
-    add_arrow_connector(s10, 2.5, 4.12, 2.5, 4.35, MUTED)
-    add_arrow_connector(s10, 10.8, 4.12, 10.8, 4.35, ACCENT)
+    add_card(
+        s10, 4.75, 4.3, 3.8, 2.35,
+        "02 · GAMING HAZARD",
+        "Specification Collapse",
+        "Self-written rules can cheat:\n• Never-firing triggers\n• Unbounded k = ∞",
+        fill_color=ACCENT_TINT, border_color=ACCENT, border_width=1.8, tag_color=ACCENT, title_size=16, sub_size=12, center=True
+    )
+    add_arrow_connector(s10, 8.55, 5.47, 9.1, 5.47, ACCENT)
 
-    # Frontier 1
-    add_card(s10, 0.65, 4.38, 3.7, 2.65, "VECTOR 01", "Branching Policy Trees", "", fill_color=PAPER_2, border_color=RULE)
-    add_card(s10, 0.85, 5.08, 3.3, 0.85, "CTL* ALL-PATH LIVENESS", "Verify Every Contingency", "Pre-computed fallback forests", border_color=RULE, tag_color=LINK, title_size=12, sub_size=10)
-    add_card(s10, 0.85, 6.02, 3.3, 0.85, "ZERO RE-PLANNING", "Bounded Branch Trees", "Guarantees A<>phi on all paths", border_color=RULE, title_size=12, sub_size=10)
+    add_card(
+        s10, 9.1, 4.3, 3.58, 2.35,
+        "03 · OUR FUTURE DIRECTION",
+        "Mutation Testing",
+        "Inject known leaky plans\nVerify synthesized policy\ncatches & rejects them!",
+        fill_color=WHITE, border_color=LINK, border_width=1.8, tag_color=LINK, title_size=16, sub_size=12, center=True
+    )
 
-    # Frontier 2
-    add_card(s10, 4.8, 4.38, 3.7, 2.65, "VECTOR 02", "Multi-Agent Livelock", "", fill_color=PAPER_2, border_color=RULE)
-    add_card(s10, 5.0, 5.08, 3.3, 0.85, "LYAPUNOV PROGRESS", "Monotonic Convergence", "Scalar potential V(s) -> 0", border_color=RULE, tag_color=LINK, title_size=12, sub_size=10)
-    add_card(s10, 5.0, 6.02, 3.3, 0.85, "ANTI-PING-PONG MONITORS", "Terminate Dialogue Cycles", "Prevent infinite chatter loops", border_color=RULE, title_size=12, sub_size=10)
+    set_notes(s10, """To conclude, we have shown that transductive verification with Dogwood and PAC Liveness guarantees 0% leaked holds even under 99% network flakiness.
 
-    # Frontier 3
-    add_card(s10, 8.95, 4.38, 3.73, 2.65, "VECTOR 03", "Mechanized Proofs", "", fill_color=ACCENT_TINT, border_color=ACCENT, tag_color=ACCENT)
-    add_card(s10, 9.15, 5.08, 3.33, 0.85, "LEAN 4 CO-GENERATION", "Proof-Carrying Plans", "Inductive termination proofs", border_color=ACCENT, tag_color=ACCENT, title_size=12, sub_size=10)
-    add_card(s10, 9.15, 6.02, 3.33, 0.85, "ZERO-TRUST KERNEL", "Verified Beyond Traces", "Machine-checked invariants", border_color=RULE, title_size=12, sub_size=10)
+Looking ahead, our primary future direction addresses the specification bottleneck—who audits the auditor? Right now, a human writes the Cedar temporal policy. For arbitrary, open-ended tasks, no pre-written policy exists.
 
-    set_notes(s10, """To conclude, we have demonstrated that liveness verification is the missing pillar for production-grade agentic AI. By extending AWS Dogwood with bounded future-time MFOTL, combining it with Strands transductive verification, and formulating PAC Liveness, we proved that autonomous agents can guarantee clean transactional finality even under extreme flakiness.
+If we simply ask an LLM to synthesize its own temporal contract, it can easily game the verifier—for instance, writing vacuous rules or setting the step bound k to infinity.
 
-Looking ahead, we see exciting research frontiers: extending linear traces to branching CTL* contingency trees, formulating Lyapunov progress metrics for multi-agent conversations, and co-generating mechanized Lean 4 termination proofs directly alongside agent plans.
-
-Thank you very much. I am now excited to open the floor to questions.""")
+Our next step is a dual-agent Auditor architecture paired with specification mutation testing: we intentionally inject known leaky plans to verify that any auto-synthesized policy actually catches and rejects them before deployment. Thank you, and I am happy to take your questions.""")
 
     # =========================================================================
     # SLIDE 11: Backup Q&A Cheat Sheet
