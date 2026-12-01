@@ -33,6 +33,7 @@ jmespath==1.1.0
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
 linkify-it-py==2.2.0
+lxml==6.2.1
 markdown-it-py==4.3.0
 markdownify==1.2.4
 MarkupSafe==3.0.4
@@ -62,6 +63,7 @@ PyJWT==2.15.1
 python-dateutil==2.9.0.post0
 python-dotenv==1.2.4
 python-multipart==0.0.34
+python-pptx==1.0.2
 PyYAML==6.0.4
 rank-bm25==0.2.2
 referencing==0.37.0
@@ -95,4 +97,5 @@ watchdog==6.0.0
 wcwidth==0.9.5
 websockets==17.4
 wrapt==2.5.2
+xlsxwriter==3.3.5
 yarl==1.25.1
