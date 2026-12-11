@@ -1,0 +1,1 @@
+{"Mode A1 (Expert Prior - Bundle)": {"_format": 2, "data": {"reasoning_steps": "- Every ReserveItem(X) MUST be resolved with ChargePayment(X) OR ReleaseItem(X) within <= 10 steps, including unpurchased items in a bundle.\n- If payment is invalid or expired, emit ReleasePromo alongside ReleaseItem (never RedeemPromo)."}, "lists": {}}}

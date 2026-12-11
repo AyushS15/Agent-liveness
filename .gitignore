@@ -42,3 +42,4 @@ env/
 .dogwood_tmp/
 *.log
 scratch/
+.lake/

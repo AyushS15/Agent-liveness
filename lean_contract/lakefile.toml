@@ -1,0 +1,4 @@
+name = "liveness_contract"
+
+[[lean_lib]]
+name = "Liveness"

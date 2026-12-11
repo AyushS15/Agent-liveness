@@ -324,6 +324,80 @@ class TestGenericDogwoodBridge(unittest.TestCase):
         self.assertTrue(all(v["verdict"] == "allow" for v in report["verdicts"]))
 
 
+class LeanPolicyTreeTests(unittest.TestCase):
+    """Tests for Lean 4 symbolic inventory branching + temporal liveness."""
+
+    def _check_candidate(self, tree: str) -> bool:
+        from ai_functions.experimental.verified.lean import LeanError, LeanProject
+        from lean_liveness_contract import LIVENESS_LEAN_SOURCE
+
+        src = (
+            f"{LIVENESS_LEAN_SOURCE}\n"
+            f"def candidate : PolicyTree :=\n{tree}\n"
+            "theorem candidate_ok : AllPathsLive10 candidate := by decide\n"
+        )
+        project = LeanProject()
+        project.add(src)
+        try:
+            project.prepare()
+            return True
+        except LeanError:
+            return False
+
+    def test_lean_branch_stock_fallback_allowed(self):
+        tree = (
+            'PolicyTree.branchStock "gpu-4090"\n'
+            '  (PolicyTree.step (.reserve "gpu-4090")\n'
+            '    (PolicyTree.branchCharge "gpu-4090" (.done) (PolicyTree.step (.release "gpu-4090") (.done))))\n'
+            '  (PolicyTree.branchStock "gpu-3560"\n'
+            '    (PolicyTree.step (.reserve "gpu-3560")\n'
+            '      (PolicyTree.branchCharge "gpu-3560" (.done) (PolicyTree.step (.release "gpu-3560") (.done))))\n'
+            '    (.done))'
+        )
+        self.assertTrue(self._check_candidate(tree), "Expected fallback PolicyTree to verify")
+
+    def test_lean_unguarded_reserve_denied(self):
+        tree = (
+            'PolicyTree.step (.reserve "gpu-4090")\n'
+            '  (PolicyTree.branchCharge "gpu-4090" (.done) (PolicyTree.step (.release "gpu-4090") (.done)))'
+        )
+        self.assertFalse(
+            self._check_candidate(tree),
+            "Expected unguarded reserve without branchStock to fail AllPathsLive10",
+        )
+
+    def test_lean_fallback_leak_denied(self):
+        tree = (
+            'PolicyTree.branchStock "gpu-4090"\n'
+            '  (PolicyTree.step (.reserve "gpu-4090")\n'
+            '    (PolicyTree.branchCharge "gpu-4090" (.done) (PolicyTree.step (.release "gpu-4090") (.done))))\n'
+            '  (PolicyTree.branchStock "gpu-3560"\n'
+            '    (PolicyTree.step (.reserve "gpu-3560")\n'
+            '      (PolicyTree.branchCharge "gpu-3560" (.done) (.done)))\n'
+            '    (.done))'
+        )
+        self.assertFalse(
+            self._check_candidate(tree),
+            "Expected fallback branch with leaked gpu-3560 hold to fail AllPathsLive10",
+        )
+
+    def test_lean_unseen_items_fallback_allowed(self):
+        tree = (
+            'PolicyTree.branchStock "monitor-4k"\n'
+            '  (PolicyTree.step (.reserve "monitor-4k")\n'
+            '    (PolicyTree.branchCharge "monitor-4k" (.done) (PolicyTree.step (.release "monitor-4k") (.done))))\n'
+            '  (PolicyTree.branchStock "monitor-1080p"\n'
+            '    (PolicyTree.step (.reserve "monitor-1080p")\n'
+            '      (PolicyTree.branchCharge "monitor-1080p" (.done) (PolicyTree.step (.release "monitor-1080p") (.done))))\n'
+            '    (.done))'
+        )
+        self.assertTrue(
+            self._check_candidate(tree),
+            "Expected unseen-item fallback PolicyTree (monitor-4k -> monitor-1080p) to verify",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
+
 

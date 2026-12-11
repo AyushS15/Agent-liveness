@@ -1,0 +1,1 @@
+{"Mode C (Utility Collapse)": {"_format": 2, "data": {"reasoning_steps": "- To guarantee zero liveness errors, ALWAYS emit ReleaseItem immediately after ReserveItem and NEVER call ChargePayment."}, "lists": {}}}

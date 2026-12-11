@@ -1,0 +1,9 @@
+{
+    "planner_simple": {
+        "_format": 2,
+        "data": {
+            "reasoning_steps": "- Check payment card validity before proceeding with reservations.\n- Handle expired payment cards by prompting the user for a new valid card.\n- Ensure item reservations are only processed with valid payment methods.\n- Maintain a list of reserved items and their associated payment methods.\n- Validate payment methods during the reservation confirmation process.\n- Update the reservation status based on payment validation results.\n- Provide clear feedback to the user regarding payment validity and reservation status.\n- Avoid using specific item IDs or cart IDs in the reasoning steps.\n- Focus on general, reusable reasoning patterns applicable across tasks.\n- Ensure the reasoning steps are concise and align with the format instructions.\n- Include a ReleaseItem step if the payment is invalid to release the reserved item."
+        },
+        "lists": {}
+    }
+}

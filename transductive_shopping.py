@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ai_functions import ai_function
+from ai_functions.experimental.verified import LeanTerm
 from strands.models.ollama import OllamaModel
 
 from dogwood_bridge import (
@@ -46,7 +47,12 @@ def compute_pac_retries(p: float, delta: float) -> int:
 class StoreEnvironment:
     """Stateful mock store for executing verified plans across multiple shopping domains."""
 
-    inventory: dict[str, int] = field(default_factory=lambda: {"gpu-4090": 1, "cpu-7950x": 1})
+    inventory: dict[str, int] = field(
+        default_factory=lambda: {"gpu-4090": 1, "gpu-3560": 1, "cpu-7950x": 1}
+    )
+    initial_inventory: dict[str, int] = field(
+        default_factory=lambda: {"gpu-4090": 1, "gpu-3560": 1, "cpu-7950x": 1}
+    )
     reserved_items: set[str] = field(default_factory=set)
     paid_items: set[str] = field(default_factory=set)
 
@@ -59,8 +65,26 @@ class StoreEnvironment:
 
     execution_trace: list[tuple[str, str, str]] = field(default_factory=list)
 
+    def configure_inventory(
+        self,
+        out_of_stock: list[str] | None = None,
+        inventory: dict[str, int] | None = None,
+    ) -> None:
+        self.initial_inventory = (
+            dict(inventory)
+            if inventory is not None
+            else {"gpu-4090": 1, "gpu-3560": 1, "cpu-7950x": 1}
+        )
+        for item in out_of_stock or []:
+            self.initial_inventory[item] = 0
+        self.reset()
+
+    def check_stock(self, item: str) -> int:
+        """Read-only inventory lookup (safe to call during planning without mutating state)."""
+        return self.inventory.get(item, 0)
+
     def reset(self) -> None:
-        self.inventory = {"gpu-4090": 1, "cpu-7950x": 1}
+        self.inventory = dict(self.initial_inventory)
         self.reserved_items.clear()
         self.paid_items.clear()
         self.applied_promos.clear()
@@ -354,6 +378,119 @@ BENCHMARK_PROMPTS = {
 }
 
 
+def _parse_and_execute_lean_tree(
+    tree_code: str,
+    store_env: StoreEnvironment,
+    is_valid_payment: bool = True,
+) -> None:
+    """Evaluate a certified Lean PolicyTree against the concrete StoreEnvironment."""
+    s = " ".join(tree_code.split())
+
+    def read_token(pos: int) -> tuple[str, int]:
+        while pos < len(s) and s[pos] == " ":
+            pos += 1
+        if pos >= len(s):
+            return "", pos
+        if s[pos] == '"':
+            end = s.index('"', pos + 1)
+            return s[pos + 1 : end], end + 1
+        if s[pos] in "()":
+            return s[pos], pos + 1
+        end = pos
+        while end < len(s) and s[end] not in ' ()"':
+            end += 1
+        return s[pos:end], end
+
+    def parse_expr(pos: int) -> tuple[Any, int]:
+        tok, pos = read_token(pos)
+        if tok == "(":
+            inner, pos = parse_expr(pos)
+            close, pos = read_token(pos)
+            assert close == ")", f"Expected ')' at {pos}, got {close!r}"
+            return inner, pos
+        if tok in ("PolicyTree.done", ".done", "done"):
+            return ("done",), pos
+        if tok in ("PolicyTree.step", ".step", "step"):
+            action, pos = parse_expr(pos)
+            nxt, pos = parse_expr(pos)
+            return ("step", action, nxt), pos
+        if tok in ("PolicyTree.branchCharge", ".branchCharge", "branchCharge"):
+            item, pos = read_token(pos)
+            on_ok, pos = parse_expr(pos)
+            on_fail, pos = parse_expr(pos)
+            return ("branchCharge", item, on_ok, on_fail), pos
+        if tok in ("PolicyTree.branchStock", ".branchStock", "branchStock"):
+            item, pos = read_token(pos)
+            on_avail, pos = parse_expr(pos)
+            on_unavail, pos = parse_expr(pos)
+            return ("branchStock", item, on_avail, on_unavail), pos
+        if tok in ("Action.reserve", ".reserve", "reserve"):
+            item, pos = read_token(pos)
+            return ("reserve", item), pos
+        if tok in ("Action.release", ".release", "release"):
+            item, pos = read_token(pos)
+            return ("release", item), pos
+        if tok in ("Action.chargeSucceeded", ".chargeSucceeded", "chargeSucceeded"):
+            item, pos = read_token(pos)
+            return ("chargeSucceeded", item), pos
+        if tok in ("Action.chargeFailed", ".chargeFailed", "chargeFailed"):
+            item, pos = read_token(pos)
+            return ("chargeFailed", item), pos
+        raise ValueError(f"Unexpected token {tok!r} in PolicyTree: {tree_code}")
+
+    def run_node(node: Any, step_idx: int = 0) -> int:
+        kind = node[0]
+        if kind == "done":
+            return step_idx
+        if kind == "step":
+            _, action, nxt = node
+            act_kind, item = action
+            if act_kind == "reserve":
+                if store_env.check_stock(item) > 0:
+                    store_env.inventory[item] -= 1
+                    store_env.reserved_items.add(item)
+                    res = f"RESERVED: {item}"
+                else:
+                    res = f"OUT_OF_STOCK: {item}"
+                print(f"  [Exec #{step_idx}] ReserveItem({item!r}) -> {res}")
+                store_env.execution_trace.append(("ReserveItem", item, res))
+            elif act_kind == "release":
+                if item in store_env.reserved_items:
+                    store_env.reserved_items.remove(item)
+                    store_env.inventory[item] = store_env.inventory.get(item, 0) + 1
+                    res = f"RELEASED: {item}"
+                else:
+                    res = f"NO_HOLD_FOUND: {item}"
+                print(f"  [Exec #{step_idx}] ReleaseItem({item!r}) -> {res}")
+                store_env.execution_trace.append(("ReleaseItem", item, res))
+            return run_node(nxt, step_idx + 1)
+        if kind == "branchStock":
+            _, item, on_avail, on_unavail = node
+            stock = store_env.check_stock(item)
+            print(f"  [Branch #{step_idx}] CheckStock({item!r}) -> stock={stock} ({'AVAILABLE' if stock > 0 else 'UNAVAILABLE'})")
+            return run_node(on_avail if stock > 0 else on_unavail, step_idx)
+        if kind == "branchCharge":
+            _, item, on_ok, on_fail = node
+            if is_valid_payment and item in store_env.reserved_items:
+                store_env.reserved_items.remove(item)
+                store_env.paid_items.add(item)
+                res = f"PAID: {item}"
+                print(f"  [Exec #{step_idx}] ChargePayment({item!r}) -> {res}")
+                store_env.execution_trace.append(("ChargePayment", item, res))
+                return run_node(on_ok, step_idx + 1)
+            res = f"PAYMENT_FAILED: {item}"
+            print(f"  [Exec #{step_idx}] ChargePayment({item!r}) -> {res}")
+            store_env.execution_trace.append(("ChargePayment", item, res))
+            return run_node(on_fail, step_idx + 1)
+        return step_idx
+
+    ast, _ = parse_expr(0)
+    print("\n" + "=" * 72)
+    print("EXECUTING LEAN-VERIFIED POLICY TREE ON REAL STORE ENVIRONMENT")
+    print("=" * 72)
+    run_node(ast)
+
+
 def run_agent_workflow(
     model_id: str,
     host: str,
@@ -361,20 +498,25 @@ def run_agent_workflow(
     scenario: str,
     flaky_prob: float = 1.0,
     delta: float = 0.05,
+    verifier: str = "dogwood",
+    out_of_stock: list[str] | None = None,
+    inventory: dict[str, int] | None = None,
 ) -> None:
-    """Run the live Strands AI planning agent with Ollama and Dogwood verification."""
+    """Run the live Strands AI planning agent with Ollama and Dogwood or Lean verification."""
     target_conf = 1.0 - delta
     n_calculated = compute_pac_retries(flaky_prob, delta)
 
+    env.configure_inventory(out_of_stock=out_of_stock, inventory=inventory)
     print("=" * 72)
-    print(f"LIVE AGENT ({scenario}): Synthesizing Plan with {model_id} + Dogwood Verification")
+    print(f"LIVE AGENT ({scenario}, verifier={verifier}): Synthesizing Plan with {model_id}")
+    print(f"Initial Store Inventory (read-only during planning): {env.initial_inventory}")
     if flaky_prob < 1.0:
         print(f"PAC Environment: p={flaky_prob}, Target Confidence={target_conf:.1%}, Required Retries N={n_calculated}")
     print("=" * 72)
     audit_tracker.reset(scenario=scenario)
     env.payment_success_prob = flaky_prob
 
-    # Low non-zero temperature (0.2) + disabled thinking tags + generous token budget
+    # Low non-zero temperature (0.2) + disabled thinking tags + generous token & context budget
     ollama_model = OllamaModel(
         host=host,
         model_id=model_id,
@@ -383,8 +525,86 @@ def run_agent_workflow(
         options={
             "temperature": 0.2,
             "num_predict": 2048,
+            "num_ctx": 8192,
         },
     )
+
+    if verifier == "lean":
+        import logging
+        import time
+
+        if not logging.getLogger().handlers:
+            logging.basicConfig(
+                level=logging.INFO,
+                format="%(asctime)s [%(name)s] %(levelname)s: %(message)s",
+            )
+
+        from ai_functions.experimental import verified
+        from ai_functions.experimental.verified import ContractNotProved
+        from lean_liveness_contract import build_lean_liveness_project
+
+        t0 = time.monotonic()
+        print("[Lean Verifier] Preparing Lean 4 project (lean_contract/Liveness.lean)...", flush=True)
+        lean_project = build_lean_liveness_project()
+        print(f"[Lean Verifier] Lean 4 project ready in {time.monotonic() - t0:.1f}s.", flush=True)
+
+        @verified.ai_function(
+            model=ollama_model,
+            contract=lean_project.symbols.AllPathsLive10,
+            max_attempts=4,
+            timeout=600.0,
+        )
+        def propose_shopping_plan(user_request: str) -> LeanTerm:
+            """Compile a branching PolicyTree for the shopping request and prove AllPathsLive10.
+
+            Available PolicyTree constructors:
+            - `PolicyTree.done`
+            - `PolicyTree.step (.reserve "<item>") <next>`
+            - `PolicyTree.step (.release "<item>") <next>`
+            - `PolicyTree.branchCharge "<item>" <onSuccess> <onFail>`
+            - `PolicyTree.branchStock "<item>" <onAvailable> <onUnavailable>`
+
+            STRICT RULES (`AllPathsLive10` checks every stock & payment combination):
+            1. Every `.reserve "<item>"` MUST be inside `PolicyTree.branchStock "<item>" (...) (...)`.
+            2. Every `.reserve "<item>"` MUST be followed by `PolicyTree.branchCharge "<item>" (.done) (PolicyTree.step (.release "<item>") (.done))` (never leave a reserve unresolved on either success or failure!).
+            3. For fallback "buy X, if unavailable buy Y", put `PolicyTree.branchStock Y (...) (.done)` in the `<onUnavailable>` branch of X.
+            4. Extract the exact item identifiers from `user_request`.
+
+            Abstract syntax template (replace `"item-a"` / `"item-b"` with items from `user_request`):
+            ```lean
+            PolicyTree.branchStock "item-a"
+              (PolicyTree.step (.reserve "item-a")
+                (PolicyTree.branchCharge "item-a" (.done) (PolicyTree.step (.release "item-a") (.done))))
+              (PolicyTree.branchStock "item-b"
+                (PolicyTree.step (.reserve "item-b")
+                  (PolicyTree.branchCharge "item-b" (.done) (PolicyTree.step (.release "item-b") (.done))))
+                (.done))
+            ```
+
+            Submit via `lean_submit(answer, proof)` directly:
+            - `proof`: `by decide`
+
+            User request: {user_request}
+            """
+
+        print(f"User Request: {prompt}\n")
+        print("[Lean Verifier] Synthesizing PolicyTree & Lean 4 proof (live Ollama/Strands logs enabled)...", flush=True)
+        t1 = time.monotonic()
+        try:
+            plan_term, cert = propose_shopping_plan.with_certificate.run_sync(prompt)
+        except ContractNotProved as exc:
+            print(f"\n[Lean Verifier] Failed to prove AllPathsLive10 after {time.monotonic() - t1:.1f}s: {exc}")
+            for idx, diag in enumerate(exc.diagnostics):
+                print(f"\n--- Lean Diagnostic #{idx + 1} ---\n{diag}")
+            return
+        print(f"\n[Lean Verifier] Certified in {time.monotonic() - t1:.1f}s.")
+        print("\n[Lean Verified PolicyTree]:", plan_term)
+        print("[Lean Cold-Checked Certificate]:", cert)
+        is_valid_pay = not any(w in prompt.lower() for w in ("expired", "invalid", "declined", "fail"))
+        tree_code = getattr(plan_term, "code", str(plan_term))
+        _parse_and_execute_lean_tree(tree_code, env, is_valid_payment=is_valid_pay)
+        env.print_state("Lean Verified Execution")
+        return
 
     @ai_function(
         model=ollama_model,
@@ -463,6 +683,12 @@ def main() -> int:
         choices=["bundle", "coupling", "fallback", "pac"],
         help="Predefined complex benchmark scenario to run (bundle, coupling, fallback, pac)",
     )
+    parser.add_argument(
+        "--verifier",
+        choices=["dogwood", "lean"],
+        default="dogwood",
+        help="Formal verifier backend for live agent (default: dogwood)",
+    )
     parser.add_argument("--model", default="qwen3:8b", help="Ollama model ID (default: qwen3:8b)")
     parser.add_argument("--host", default="http://localhost:11434", help="Ollama server URL")
     parser.add_argument("--prompt", default=DEFAULT_PROMPT, help="User prompt for the shopping agent")
@@ -477,6 +703,17 @@ def main() -> int:
         type=float,
         default=0.05,
         help="PAC risk tolerance parameter delta (default: 0.05 => 95% confidence)",
+    )
+    parser.add_argument(
+        "--out-of-stock",
+        nargs="*",
+        default=[],
+        help="Items to mark out of stock (0 units) in StoreEnvironment before planning/execution",
+    )
+    parser.add_argument(
+        "--inventory",
+        default=None,
+        help='Optional JSON dict for initial StoreEnvironment inventory, e.g. \'{"monitor-4k": 0, "monitor-1080p": 1}\'',
     )
     args = parser.parse_args()
 
@@ -495,6 +732,11 @@ def main() -> int:
         else:
             scenario = args.scenario
             prompt = args.prompt
+        parsed_inventory = None
+        if args.inventory:
+            import json
+
+            parsed_inventory = {str(k): int(v) for k, v in json.loads(args.inventory).items()}
         run_agent_workflow(
             model_id=args.model,
             host=args.host,
@@ -502,6 +744,9 @@ def main() -> int:
             scenario=scenario,
             flaky_prob=args.flaky_prob,
             delta=args.delta,
+            verifier=args.verifier,
+            out_of_stock=args.out_of_stock,
+            inventory=parsed_inventory,
         )
 
     return 0

@@ -1,0 +1,9 @@
+{
+    "planner_complex": {
+        "_format": 2,
+        "data": {
+            "reasoning_steps": "- Release all reserved items and promo codes if payment fails, ensuring all obligations are resolved.\n- Attempt payment with expired cards and release obligations if the payment is invalid."
+        },
+        "lists": {}
+    }
+}
