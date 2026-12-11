@@ -396,6 +396,22 @@ class LeanPolicyTreeTests(unittest.TestCase):
             "Expected unseen-item fallback PolicyTree (monitor-4k -> monitor-1080p) to verify",
         )
 
+    def test_lean_ten_item_scalability_allowed(self):
+        """10-item fallback chain (would be 2^10 = 1024 worlds under allInvs) verifies in O(|T|)."""
+        tree = "(.done)"
+        for i in range(9, -1, -1):
+            item = f"item-{i}"
+            tree = (
+                f'(PolicyTree.branchStock "{item}"\n'
+                f'  (PolicyTree.step (.reserve "{item}")\n'
+                f'    (PolicyTree.branchCharge "{item}" (.done) (PolicyTree.step (.release "{item}") (.done))))\n'
+                f'  {tree})'
+            )
+        self.assertTrue(
+            self._check_candidate(tree),
+            "Expected 10-item chained fallback PolicyTree to verify in linear time",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

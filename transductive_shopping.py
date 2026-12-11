@@ -424,6 +424,16 @@ def _parse_and_execute_lean_tree(
             on_avail, pos = parse_expr(pos)
             on_unavail, pos = parse_expr(pos)
             return ("branchStock", item, on_avail, on_unavail), pos
+        if tok == "buyOrElse":
+            item, pos = read_token(pos)
+            on_ok, pos = parse_expr(pos)
+            on_unavail, pos = parse_expr(pos)
+            return (
+                "branchStock",
+                item,
+                ("step", ("reserve", item), ("branchCharge", item, on_ok, ("step", ("release", item), on_unavail))),
+                on_unavail,
+            ), pos
         if tok in ("Action.reserve", ".reserve", "reserve"):
             item, pos = read_token(pos)
             return ("reserve", item), pos
@@ -541,12 +551,52 @@ def run_agent_workflow(
 
         from ai_functions.experimental import verified
         from ai_functions.experimental.verified import ContractNotProved
+        from ai_functions.experimental.verified.function import tools as _verified_tools
         from lean_liveness_contract import build_lean_liveness_project
+
+        _eval_state = {"count": 0}
+        if not getattr(_verified_tools, "_live_logged", False):
+            _orig_report = _verified_tools._report
+
+            def _logged_report(name, outcome):
+                msg_preview = " ".join((outcome.message or "").split())[:220]
+                print(f"  [Lean Tool] {name} -> ok={outcome.ok} | {msg_preview}", flush=True)
+                if name == "lean_eval":
+                    _eval_state["count"] += 1
+                    if "Unknown identifier `lean_submit`" in (outcome.message or ""):
+                        from dataclasses import replace
+
+                        outcome = replace(
+                            outcome,
+                            message=(outcome.message or "")
+                            + "\nHINT: `lean_submit` is a tool, NOT Lean syntax inside `lean_eval`! "
+                            "Call the `lean_submit` tool directly with `answer` = your `buyOrElse ...` expression and `proof` = `by decide`.",
+                        )
+                    elif _eval_state["count"] >= 8:
+                        from dataclasses import replace
+
+                        outcome = replace(
+                            outcome,
+                            message=(outcome.message or "")
+                            + "\nSTOP calling `lean_eval`. Call the `lean_submit` tool NOW with `answer` = your `buyOrElse ...` expression and `proof` = `by decide`.",
+                        )
+                return _orig_report(name, outcome)
+
+            _verified_tools._report = _logged_report
+            _verified_tools._live_logged = True
+            _verified_tools._eval_state = _eval_state
+        else:
+            _verified_tools._eval_state["count"] = 0
 
         t0 = time.monotonic()
         print("[Lean Verifier] Preparing Lean 4 project (lean_contract/Liveness.lean)...", flush=True)
         lean_project = build_lean_liveness_project()
         print(f"[Lean Verifier] Lean 4 project ready in {time.monotonic() - t0:.1f}s.", flush=True)
+
+        from pathlib import Path
+
+        skill_v2_path = Path(__file__).resolve().parent / "skills" / "shopping_skill_v2.md"
+        skill_guidance = skill_v2_path.read_text() if skill_v2_path.exists() else ""
 
         @verified.ai_function(
             model=ollama_model,
@@ -554,7 +604,7 @@ def run_agent_workflow(
             max_attempts=4,
             timeout=600.0,
         )
-        def propose_shopping_plan(user_request: str) -> LeanTerm:
+        def propose_shopping_plan(user_request: str, skill_doc: str) -> LeanTerm:
             """Compile a branching PolicyTree for the shopping request and prove AllPathsLive10.
 
             Available PolicyTree constructors:
@@ -564,25 +614,13 @@ def run_agent_workflow(
             - `PolicyTree.branchCharge "<item>" <onSuccess> <onFail>`
             - `PolicyTree.branchStock "<item>" <onAvailable> <onUnavailable>`
 
-            STRICT RULES (`AllPathsLive10` checks every stock & payment combination):
-            1. Every `.reserve "<item>"` MUST be inside `PolicyTree.branchStock "<item>" (...) (...)`.
-            2. Every `.reserve "<item>"` MUST be followed by `PolicyTree.branchCharge "<item>" (.done) (PolicyTree.step (.release "<item>") (.done))` (never leave a reserve unresolved on either success or failure!).
-            3. For fallback "buy X, if unavailable buy Y", put `PolicyTree.branchStock Y (...) (.done)` in the `<onUnavailable>` branch of X.
-            4. Extract the exact item identifiers from `user_request`.
+            {skill_doc}
 
-            Abstract syntax template (replace `"item-a"` / `"item-b"` with items from `user_request`):
-            ```lean
-            PolicyTree.branchStock "item-a"
-              (PolicyTree.step (.reserve "item-a")
-                (PolicyTree.branchCharge "item-a" (.done) (PolicyTree.step (.release "item-a") (.done))))
-              (PolicyTree.branchStock "item-b"
-                (PolicyTree.step (.reserve "item-b")
-                  (PolicyTree.branchCharge "item-b" (.done) (PolicyTree.step (.release "item-b") (.done))))
-                (.done))
-            ```
-
-            Submit via `lean_submit(answer, proof)` directly:
-            - `proof`: `by decide`
+            HOW TO SUBMIT:
+            - Do NOT define `def answer1` in `lean`, and NEVER write `lean_submit` inside `lean_eval`.
+            - Call the `lean_submit` tool directly with:
+              - `answer`: the `buyOrElse ...` Lean expression directly
+              - `proof`: `by decide`
 
             User request: {user_request}
             """
@@ -591,7 +629,7 @@ def run_agent_workflow(
         print("[Lean Verifier] Synthesizing PolicyTree & Lean 4 proof (live Ollama/Strands logs enabled)...", flush=True)
         t1 = time.monotonic()
         try:
-            plan_term, cert = propose_shopping_plan.with_certificate.run_sync(prompt)
+            plan_term, cert = propose_shopping_plan.with_certificate.run_sync(prompt, skill_guidance)
         except ContractNotProved as exc:
             print(f"\n[Lean Verifier] Failed to prove AllPathsLive10 after {time.monotonic() - t1:.1f}s: {exc}")
             for idx, diag in enumerate(exc.diagnostics):
